@@ -2,7 +2,7 @@ import Link from "next/link";
 import styles from "./Header.module.css";
 
 const NAV = [
-  { href: "/races", label: "Гонки" },
+  { href: "/events", label: "Гонки" },
   { href: "/standings", label: "Залік" },
 ];
 

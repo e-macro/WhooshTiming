@@ -19,3 +19,17 @@ export function formatLapTime(seconds: number): string {
     const ms = Math.floor(totalMs % 1000)
     return `${minutes}:${String(secs).padStart(2, "0")}.${String(ms).padStart(3, "0")}`
 }
+const WEEKDAYS_UK = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'] as const
+
+/**
+ * Session slot for the card: "пт, 01.08 · 13:30".
+ * Rendered in UTC on purpose — the value is formatted on the server, and a
+ * machine-local timezone would make the output depend on where it runs.
+ */
+export function formatSessionSlot(iso: string): string {
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return ''
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const day = `${WEEKDAYS_UK[d.getUTCDay()]}, ${pad(d.getUTCDate())}.${pad(d.getUTCMonth() + 1)}`
+    return `${day} · ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
+}

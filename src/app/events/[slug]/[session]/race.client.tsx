@@ -10,9 +10,9 @@ import RaceView from "@/components/RaceView/RaceView";
 import { findFastestLap } from "@/lib/replay/trackMap";
 import type { CompletedLap } from "@/lib/replay/timeIndex";
 
-type Props = { sessionKey: string };
+type Props = { sessionKey: string, slug: string };
 
-export default function RaceClient({ sessionKey }: Props) {
+export default function RaceClient({ sessionKey, slug }: Props) {
   const reset = useReplayStore(s => s.reset)
   useEffect(() => {
     reset()
@@ -117,6 +117,7 @@ export default function RaceClient({ sessionKey }: Props) {
     location={location.data ?? []}
     fastestLap={fastestLap}
     sessionKey={sessionKey} 
+    meetingKey={slug}
     totalLaps={totalLaps} 
     sessionStartMs={startMs}
     outlineFailed={location.isError}

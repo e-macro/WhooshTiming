@@ -1,13 +1,13 @@
 import Link from "next/link";
-import styles from "./RaceCard.module.css";
-import type { RaceListItem } from "@/lib/models/race";
+import styles from "./MeetingCard.module.css";
+import type { MeetingListItem } from "@/lib/models/race";
 
-type Props = RaceListItem & {
+type Props = MeetingListItem & {
   /** The nearest upcoming race gets the "Незабаром" badge; others are just muted. */
   isNext?: boolean;
 };
 
-export default function RaceCard({ slug, name, circuit, country, dateStart, round, status, isNext }: Props) {
+export default function MeetingCard({ slug, name, circuit, country, dateStart, round, status, isNext }: Props) {
   const badge =
     status === "cancelled" ? "Скасовано"
     : status === "upcoming" && isNext ? "Незабаром"
@@ -31,7 +31,7 @@ export default function RaceCard({ slug, name, circuit, country, dateStart, roun
 
   if (status === "past") {
     return (
-      <Link href={`/races/${slug}`} className={`card ${styles.card}`}>
+      <Link href={`/events/${slug}`} className={`card ${styles.card}`}>
         {content}
       </Link>
     );

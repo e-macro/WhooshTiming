@@ -15,7 +15,7 @@ export default function HomePage() {
         теоретичний залік, коло за колом.
       </p>
       <div className={styles.actions}>
-        <Link href="/races" className={styles.primary}>
+        <Link href="/events" className={styles.primary}>
           Обрати гонку
         </Link>
         <Link href="/standings" className={styles.secondary}>

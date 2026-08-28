@@ -13,6 +13,15 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  redirects() {
+    return [
+      {
+        source: '/races/:slug',
+        destination: '/events', //we had slug as session_key, not meeting_key, so its more reasonable to redirect to events list
+        permanent: true
+      }
+    ]
+  }
 };
 
 export default nextConfig;

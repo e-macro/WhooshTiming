@@ -1,6 +1,6 @@
 import type { Meeting, Session } from "@/lib/types/openf1"
 
-export type RaceListItem = {
+export type MeetingListItem = {
     slug: string,
     name: string,
     circuit: string,
@@ -10,14 +10,34 @@ export type RaceListItem = {
     status: 'past' | 'upcoming' | 'cancelled'
 }
 
-export function toRaceListItem(meeting: Meeting, session: Session, nowMs: number): Omit<RaceListItem, 'round'> {
+export type SessionListItem = {
+    sessionKey: string,
+    meetingKey: string,
+    sessionName: string,
+    dateStart: string,
+    status: 'past' | 'upcoming' | 'cancelled'
+}
+
+export function toMeetingListItem(meeting: Meeting, nowMs: number): Omit<MeetingListItem, 'round'> {
     return {
-        slug: String(session.session_key),
+        slug: String(meeting.meeting_key),
         name: meeting.meeting_name,
         circuit: meeting.circuit_short_name,
         country: meeting.country_name,
         dateStart: meeting.date_start.slice(0, 10),
         status: meeting.is_cancelled ? 'cancelled'
+            : new Date(meeting.date_start).getTime() > nowMs ? 'upcoming'
+            : 'past'
+    }
+}
+
+export function toSessionListItem(meeting: string, session: Session, nowMs: number): SessionListItem {
+    return {
+        sessionKey: String(session.session_key),
+        meetingKey: meeting,
+        sessionName: session.session_name,
+        dateStart: session.date_start.slice(0, 10),
+        status: session.is_cancelled ? 'cancelled'
             : new Date(session.date_start).getTime() > nowMs ? 'upcoming'
             : 'past'
     }
@@ -37,22 +57,29 @@ export function findLastPastSession(sessions: Session[], nowMs: number): Session
     return best
 }
 
-export function buildRaceList(sessions: Session[], meetings: Meeting[], nowMs: number): RaceListItem[] {
-    const sessionByMeeting = new Map<number, Session>()
-    for (const session of sessions) {
-        sessionByMeeting.set(session.meeting_key, session)
-    }
-    const races: RaceListItem[] = []
+export function buildMeetingList( meetings: Meeting[], nowMs: number): MeetingListItem[] {
+    const meetingsList: MeetingListItem[] = []
     let counter = 0
     const ordered = meetings.toSorted((a, b) => new Date(a.date_start).getTime() - new Date(b.date_start).getTime())
     for (const meeting of ordered) {
-        const session = sessionByMeeting.get(meeting.meeting_key)
+        if (!meeting || meeting.meeting_name === 'Pre-Season Testing') { //Ignoring testings could be temporary if we will use them in list as separate items or we wont count them as rounds
+            continue
+        }
+        const base = toMeetingListItem(meeting, nowMs)
+        const round = base.status === 'cancelled' ? null : ++counter
+        meetingsList.push({ ...base, round})
+    }
+    return meetingsList
+}
+
+export function buildSessionList( meetingKey: string, sessions: Session[], nowMs: number) : SessionListItem[] {
+    const sessionList: SessionListItem[] = []
+    for (const session of sessions) {
         if (!session) {
             continue
         }
-        const base = toRaceListItem(meeting, session, nowMs)
-        const round = base.status === 'cancelled' ? null : ++counter
-        races.push({ ...base, round})
+        const base = toSessionListItem(meetingKey, session, nowMs)
+        sessionList.push({ ...base })
     }
-    return races
+    return sessionList
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Meeting, Session } from "../types/openf1";
-import { buildRaceList, findLastPastSession, toRaceListItem } from "./race";
+import { buildMeetingList, findLastPastSession, toMeetingListItem, toSessionListItem } from "./race";
 
 const makeMeeting = (overrides: Partial<Meeting> = {}): Meeting => ({
     meeting_key: 1,
@@ -35,17 +35,32 @@ const PAST_DATE = "2026-06-01T00:00:00+00:00";    // до NOW
 const FUTURE_DATE = "2026-08-01T00:00:00+00:00";  // після NOW
 
 
-describe('toRaceListItem', () => {
-    it('marks race as past when its date is before now', () => {
-        const item = toRaceListItem(makeMeeting(), makeSession({date_start: PAST_DATE}), NOW);
+describe('toMeetingListItem', () => {
+    it('marks meeting as past when its date is before now', () => {
+        const item = toMeetingListItem(makeMeeting({date_start: PAST_DATE}), NOW);
         expect(item.status).toBe('past')
     })
-    it('marks race as upcoming when its date is after NOW', () => {
-        const item = toRaceListItem(makeMeeting(), makeSession({date_start: FUTURE_DATE}), NOW);
+    it('marks meeting as upcoming when its date is after NOW', () => {
+        const item = toMeetingListItem(makeMeeting({date_start: FUTURE_DATE}), NOW);
         expect(item.status).toBe('upcoming')
     })
-    it('marks race as cancelled with date is after NOW', () => {
-        const item = toRaceListItem(makeMeeting({ is_cancelled: true }), makeSession({date_start: FUTURE_DATE}), NOW);
+    it('marks meeting as cancelled with date is after NOW', () => {
+        const item = toMeetingListItem(makeMeeting({ is_cancelled: true }), NOW);
+        expect(item.status).toBe('cancelled')
+    })
+})
+
+describe('toSessionListItem', () => {
+    it('marks session as past when its date is before now', () => {
+        const item = toSessionListItem('1', makeSession({date_start: PAST_DATE}),NOW);
+        expect(item.status).toBe('past')
+    })
+    it('marks session as upcoming when its date is after NOW', () => {
+        const item = toSessionListItem('1', makeSession({date_start: FUTURE_DATE}), NOW);
+        expect(item.status).toBe('upcoming')
+    })
+    it('marks session as cancelled with date is after NOW', () => {
+        const item = toSessionListItem('1', makeSession({ is_cancelled: true }), NOW);
         expect(item.status).toBe('cancelled')
     })
 })
@@ -65,15 +80,8 @@ describe('findLastPastSession', () => {
     })
 })
 
-describe('buildRaceList', () => {
-    const sessions = [
-        makeSession(),
-        makeSession({meeting_key: 2, session_key: 2}),
-        makeSession({meeting_key: 3, session_key: 3}),
-        makeSession({meeting_key: 4, session_key: 4}),
-        makeSession({meeting_key: 5, session_key: 5})
-    ]
-    it('while race in middle is cancelled, its round = null, next race round is after previous non-cancelled race', () => {
+describe('buildMeetingList', () => {
+    it('while meeting in middle is cancelled, its round = null, next race round is after previous non-cancelled race', () => {
         const meetings = [
             makeMeeting(),
             makeMeeting({meeting_key: 2}),
@@ -81,10 +89,10 @@ describe('buildRaceList', () => {
             makeMeeting({meeting_key: 4}),
             makeMeeting({meeting_key: 5}),
         ]
-        const res = buildRaceList(sessions, meetings, NOW)
+        const res = buildMeetingList(meetings, NOW)
         expect(res.map(r => r.round)).toEqual([1, 2, null, 3, 4])
     })
-    it('first race is cancelled, second race has round = 1', () => {
+    it('first meeting is cancelled, second race has round = 1', () => {
         const meetings = [
             makeMeeting({is_cancelled: true}),
             makeMeeting({meeting_key: 2}),
@@ -92,10 +100,10 @@ describe('buildRaceList', () => {
             makeMeeting({meeting_key: 4}),
             makeMeeting({meeting_key: 5}),
         ]
-        const res = buildRaceList(sessions, meetings, NOW)
+        const res = buildMeetingList(meetings, NOW)
         expect(res.map(r => r.round)).toEqual([null, 1, 2, 3, 4])
     })
-    it('returns sorted by date races list', () => {
+    it('returns sorted by date meeting list', () => {
         const meetings = [
             makeMeeting(),
             makeMeeting({meeting_key: 2, date_start: '2025-12-01T00:00:00+00:00'}),
@@ -103,7 +111,7 @@ describe('buildRaceList', () => {
             makeMeeting({meeting_key: 4, date_start: '2026-04-01T00:00:00+00:00'}),
             makeMeeting({meeting_key: 5, date_start: '2026-03-01T00:00:00+00:00'}),
         ]
-        const res = buildRaceList(sessions, meetings, NOW)
+        const res = buildMeetingList(meetings, NOW)
         expect(res.map(r => r.dateStart)).toEqual([
             '2025-12-01',
             '2026-01-01',
@@ -112,23 +120,19 @@ describe('buildRaceList', () => {
             '2026-04-01'
         ])
     })
-    it('builder ignores meeting with no corresponding session with its meeting key', () => {
+    it('ignores pre-season testing meetings', () => {
         const meetings = [
-            makeMeeting(),
-            makeMeeting({meeting_key: 6, date_start: '2025-12-01T00:00:00+00:00'}),
+            makeMeeting({meeting_name: 'Pre-Season Testing'}),
+            makeMeeting({meeting_key: 2, date_start: '2025-12-01T00:00:00+00:00'}),
             makeMeeting({meeting_key: 3, date_start: '2026-02-01T00:00:00+00:00'}),
-            makeMeeting({meeting_key: 4, date_start: '2026-04-01T00:00:00+00:00'}),
+            makeMeeting({meeting_name: 'Pre-Season Testing', meeting_key: 4, date_start: '2026-04-01T00:00:00+00:00'}),
             makeMeeting({meeting_key: 5, date_start: '2026-03-01T00:00:00+00:00'}),
         ]
-        const res = buildRaceList(sessions, meetings, NOW)
+        const res = buildMeetingList(meetings, NOW)
         expect(res.map(r => r.dateStart)).toEqual([
-            '2026-01-01',
+            '2025-12-01',
             '2026-02-01',
-            '2026-03-01',
-            '2026-04-01'
-        ])
-        expect(res.map(r => r.round)).toEqual([
-            1, 2, 3, 4
+            '2026-03-01'
         ])
     })
 })

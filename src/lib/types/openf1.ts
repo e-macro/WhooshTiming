@@ -25,6 +25,7 @@ export interface Session {
   session_type: string;          // "Race" | "Qualifying" | "Practice"
   date_start: string;
   date_end: string;
+  is_cancelled?: boolean,
   circuit_short_name: string;
   country_name: string;
   year: number;
