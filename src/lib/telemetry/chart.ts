@@ -1,7 +1,7 @@
 import type { CarData } from "../types/openf1"
 
 export type ChartPoint = {
-    t: number, // [t] = ms since lap start
+    t: number, // [t] = ms since lap start or lap fractions
     value: number
 }
 export type ChartScale = {
@@ -19,6 +19,14 @@ export function toSeries(records: CarData[], lapStartMs: number, pick: (r: CarDa
     }))
 }
 
+//expects that any fraction array indexes are equalled to record array indexes
+export function toFractionSeries(records: CarData[], fractions: number[], pick: (r: CarData) => number): ChartPoint[] {
+    return records.map((r, i) => ({
+        t: fractions[i],
+        value: pick(r)
+    }))
+}
+
 export function scalePoint(p: ChartPoint, s: ChartScale): {x: number, y: number} {
     const x = (p.t / s.xMax) * s.width
     const span = s.yMax - s.yMin
@@ -32,3 +40,4 @@ export function buildChartPath(points: ChartPoint[], s: ChartScale): string {
         .map((p) => { const { x, y } = scalePoint(p, s); return `${x},${y}` })
         .join(" ")
 }
+

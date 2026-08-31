@@ -6,11 +6,12 @@ import type { CompletedLap } from "@/lib/replay/timeIndex"
 import { findFastestLap } from "@/lib/replay/trackMap"
 import { useQueries, useQuery } from "@tanstack/react-query"
 import { useState } from "react"
-import { toSeries } from "@/lib/telemetry/chart"
+import { toFractionSeries } from "@/lib/telemetry/chart"
 import TelemetryChart, { type ChartSeries } from "@/components/TelemetryChart/TelemetryChart"
 import styles from './telemetry.module.css'
 import type { CarData, Driver } from "@/lib/types/openf1"
 import { formatLapTime } from "@/lib/format"
+import { lapFractionAt, toDistance, toLapFraction } from "@/lib/telemetry/distance"
 
 type TelemetryEntry = {
     driver: Driver
@@ -18,6 +19,15 @@ type TelemetryEntry = {
     color: string
     dashed: boolean
 }
+
+type Axis = {
+        xMax: number,
+        x: (i: number) => number[],
+        markers: { t: number, label: string }[],
+        formatX: (x: number) => string
+    }
+
+type ModeType = 'time' | 'distance'
 
 type Props = {
     sessionKey: string
@@ -27,6 +37,7 @@ export default function TelemetryClient({ sessionKey }: Props) {
     const [driverNumbers, setDriverNumbers] = useState<number[] | null>(null)
     const [lapNumber, setLapNumber] = useState<number | null>(null)
     const [hoverT, setHoverT] = useState<number | null>(null)
+    const [mode, setMode] = useState<ModeType>('distance')
     const drivers = useQuery({
         queryKey: ['drivers', sessionKey],
         queryFn: () => openf1.drivers(Number(sessionKey))
@@ -35,7 +46,6 @@ export default function TelemetryClient({ sessionKey }: Props) {
         queryKey: ['laps', sessionKey],
         queryFn: () => openf1.laps(Number(sessionKey)),
     })
-
     const numbersWithLaps = new Set(
         (laps.data ?? []).filter(l => l.lap_duration !== null).map(l => l.driver_number)
     )
@@ -70,7 +80,7 @@ export default function TelemetryClient({ sessionKey }: Props) {
         seen.add(color)
         entries.push({ driver, lap, color, dashed })
     }
-
+    
     const results = useQueries({
         queries: entries.map(({ driver, lap }) => ({
             queryKey: ['carData', sessionKey, driver.driver_number, lap.lap_number],
@@ -82,10 +92,46 @@ export default function TelemetryClient({ sessionKey }: Props) {
             staleTime: Infinity,
         })),
     })
+    const first = entries[0]
+    const lapDuration = entries
+        .flatMap(e => e.lap)
+        .reduce((acc, l) => Math.max(acc, l.lap_duration*1000), 0)
+    const sectorMoments = first?.lap.duration_sector_1 && first.lap.duration_sector_2 
+    ? [
+        { ms: first.lap.duration_sector_1 * 1000, label: 'S2'},
+        { ms: (first.lap.duration_sector_1 + first.lap.duration_sector_2) * 1000, label: 'S3'}
+    ]
+    : []
+    const perDriver =  
+        entries.map((e, i) => {
+            const records = results[i].data ?? []
+            const lapStartMs = Date.parse(e.lap.date_start)
+            return {
+            records,
+            times: records.map(r => (Date.parse(r.date) - lapStartMs)) ,
+            fractions: toLapFraction(toDistance(records))
+        }})
+    const firstTimes = (results[0].data ?? []).map(r => ({t : Date.parse(r.date) - Date.parse(entries[0].lap.date_start ?? 0)}))
+    const axis: Axis = mode === 'distance'
+        ? {
+            xMax: 1,
+            x: (i: number) => perDriver[i]?.fractions,
+            markers: sectorMoments.flatMap(s => {
+                const t = lapFractionAt(firstTimes, perDriver[0]?.fractions, s.ms)
+                return t === null ? [] : [{t, label: s.label}]
+            }),
+            formatX: x => `${Math.round(x*100)}%`
+        }
+        : {
+            xMax: lapDuration,
+            x: (i: number) => perDriver[i]?.times,
+            markers: sectorMoments.map(s => ({ t: s.ms, label: s.label})),
+            formatX: x => formatLapTime(x / 1000)
+        }
     // const lapStartMs = selectedLap ? Date.parse(selectedLap.date_start) : 0
     const seriesFor = (pick: (r: CarData) => number): ChartSeries[] => 
         entries.map((e, i) => ({
-            points: toSeries(results[i].data ?? [], Date.parse(e.lap.date_start), pick),
+            points: toFractionSeries(perDriver[i].records, axis.x(i), pick),
             label: e.driver.name_acronym,
             color: e.color,
             dashed: e.dashed,
@@ -95,13 +141,7 @@ export default function TelemetryClient({ sessionKey }: Props) {
         .flatMap(s => s.points)
         .reduce((acc, p) => Math.max(acc, p.value), 0)
     const yMaxSpeed = Math.ceil(maxSpeed / 50) * 50
-    const first = entries[0]
-    const markers = first?.lap.duration_sector_1 && first.lap.duration_sector_2 
-    ? [
-        { t: first.lap.duration_sector_1 * 1000, label: 'S2' },
-        { t: (first.lap.duration_sector_1 + first.lap.duration_sector_2) * 1000, label: 'S3' },
-    ]
-    : []
+    
     const state = queryStateOf([drivers, laps])
     if (state.isPending) {
         return <QueryStateCard variant="loading" text={state.loadingText} />
@@ -109,7 +149,6 @@ export default function TelemetryClient({ sessionKey }: Props) {
     if (state.isError) {
         return <QueryStateCard variant="error" text="Ох йойки! Щось пішло не так. Скоро вирішимо проблему!" />
     }
-    const lapDuration = (first?.lap.lap_duration ?? 0) * 1000
     return (<div className={styles.page}>
         <div className={styles.head}>
             <div>
@@ -123,17 +162,32 @@ export default function TelemetryClient({ sessionKey }: Props) {
                     ))}
                 </h1>
             </div>
-            <select value={activeLap ?? ''} onChange={(e) => {
-                        setLapNumber(Number(e.target.value))
-                        }}
-                        className={styles.select}
-                    >
-                    {sortedLapNumbers.map((l) => (
-                        <option value={l} key={l}>
-                            LAP {l}
-                        </option>
-                    ))}
+            <div className={styles.controls}>
+                <div className={styles.axisToggle} role="group" aria-label="Вісь графіка">
+                    <button
+                        type="button"
+                        className={styles.axisButton}
+                        onClick={() => {setMode('distance'); setHoverT(null)}}
+                        aria-pressed={mode === 'distance'}
+                    >DISTANCE</button>
+                    <button
+                        type="button"
+                        className={styles.axisButton}
+                        onClick={() => {setMode('time'); setHoverT(null)}}
+                        aria-pressed={mode === 'time'}
+                    >TIME</button>
+                </div>
+                <select value={activeLap ?? ''} onChange={(e) => {
+                            setLapNumber(Number(e.target.value))
+                            }}
+                            className={styles.select}
+                        >{sortedLapNumbers.map((l) => (
+                            <option value={l} key={l}>
+                                LAP {l}
+                            </option>
+                        ))}
                 </select>
+            </div>
                 <div className={styles.chips}>
                     {drivers.data!.map(d => {
                         const selected = activeDrivers.includes(d.driver_number)
@@ -158,33 +212,36 @@ export default function TelemetryClient({ sessionKey }: Props) {
         :   <div className={styles.charts}>
             <TelemetryChart
                 series={speedSeries}
-                xMax={lapDuration}
+                xMax={axis.xMax}
                 yMin={0}
                 yMax={yMaxSpeed}
                 label="SPEED"
                 unit="km/h"
-                markers={markers}
+                markers={axis.markers}
+                formatX={axis.formatX}
                 hoverT={hoverT}
                 onHoverChange={setHoverT}
             />
             <TelemetryChart
                 series={seriesFor(r => r.throttle)}
-                xMax={lapDuration}
+                xMax={axis.xMax}
                 yMin={0}
                 yMax={100}
                 label="THROTTLE"
                 unit="%"
-                markers={markers}
+                markers={axis.markers}
+                formatX={axis.formatX}
                 hoverT={hoverT}
                 onHoverChange={setHoverT}
             />
             <TelemetryChart
                 series={seriesFor(r => r.brake)}
-                xMax={lapDuration}
+                xMax={axis.xMax}
                 yMin={0}
                 yMax={100}
                 label="BRAKE"
-                markers={markers}
+                markers={axis.markers}
+                formatX={axis.formatX}
                 hoverT={hoverT}
                 onHoverChange={setHoverT}
             />

@@ -51,6 +51,48 @@
   border-color: var(--text-faint);
 }
 
+/* Row holding the axis toggle and the lap select. */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Segmented control: both options stay visible so the active one reads as
+   "current", not as "the action". State lives on aria-pressed, so the
+   accessible name and the visual state cannot drift apart. */
+.axisToggle {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--squircle-sm);
+  background: var(--surface);
+}
+
+.axisButton {
+  font-family: var(--font-data);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.axisButton:hover:not([aria-pressed="true"]) {
+  color: var(--text-dim);
+}
+
+.axisButton[aria-pressed="true"] {
+  background: var(--surface-raised);
+  color: var(--text);
+  cursor: default;
+}
+
 /* Driver toggles: compact chips instead of twenty checkboxes.
    --team-color comes from the driver's team_colour on each button. */
 .chips {

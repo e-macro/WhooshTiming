@@ -1,5 +1,4 @@
 import { buildChartPath, scalePoint, type ChartPoint, type ChartScale } from "@/lib/telemetry/chart"
-import { formatLapTime } from "@/lib/format"
 import styles from "./TelemetryChart.module.css"
 import { searchLatest } from "@/lib/replay/timeIndex"
 
@@ -24,6 +23,7 @@ type Props = {
     unit?: string, // km/h / %
     markers?: ChartMarker[], // vertical guides, e.g. sector boundaries
     hoverT: number | null,
+    formatX: (x: number) => string
     onHoverChange: (t: number | null) => void
 }
 
@@ -35,7 +35,7 @@ const HEIGHT = 100
 const GRID_FRACTIONS = [1, 0.75, 0.5, 0.25, 0]
 
 export default function TelemetryChart({
-    series, xMax, yMax, yMin, label, unit, markers = [], hoverT, onHoverChange
+    series, xMax, yMax, yMin, label, unit, markers = [], hoverT, formatX, onHoverChange
 }: Props) {
     const scale: ChartScale = { width: WIDTH, height: HEIGHT, xMax, yMax, yMin }
 
@@ -71,7 +71,7 @@ export default function TelemetryChart({
                         )}
                     </span>
                 ))}
-                    {hoverT !== null && <span className={`${styles.time} tnum`}>{formatLapTime(hoverT / 1000)}</span>}
+                    {hoverT !== null && <span className={`${styles.time} tnum`}>{formatX(hoverT)}</span>}
                     </div>
             </div>
             <div className={styles.body}>
@@ -136,7 +136,7 @@ export default function TelemetryChart({
                     {/* Axis labels live in HTML: the plot is stretched with
                         preserveAspectRatio="none", which would distort SVG text. */}
                     <div className={`${styles.xAxis} tnum`}>
-                        <span className={styles.xStart}>0:00.000</span>
+                        <span className={styles.xStart}>{formatX(0)}</span>
                         {markers.map((m) => (
                             <span
                                 key={m.label}
@@ -146,7 +146,7 @@ export default function TelemetryChart({
                                 {m.label}
                             </span>
                         ))}
-                        <span className={styles.xEnd}>{formatLapTime(xMax / 1000)}</span>
+                        <span className={styles.xEnd}>{formatX(xMax)}</span>
                     </div>
                 </div>
             </div>
