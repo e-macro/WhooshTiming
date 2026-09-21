@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Interval, Lap, Pit, Position, Stint } from "../types/openf1";
-import { annotatePb, buildLapMilestones, buildSectorIndex, buildSessionBest, buildTimeIndex, isTimedLap, TIMED_LAP_FACTOR, type CompletedLap } from "../replay/timeIndex";
+import { annotatePb, buildBestTimeline, buildLapMilestones, buildSectorIndex, buildSessionBest, buildTimeIndex, isTimedLap, TIMED_LAP_FACTOR, type CompletedLap } from "../replay/timeIndex";
 import { buildStintIndex } from "../replay/stints";
 
 export function useSessionIndexes(positions: Position[], intervals: Interval[], laps:Lap[], pits: Pit[], stints: Stint[], sessionStartMs: number) {
@@ -14,9 +14,29 @@ export function useSessionIndexes(positions: Position[], intervals: Interval[], 
     }, [completedLaps, sessionStartMs])
     // Built from raw laps, not completedLaps: an abandoned push lap has no lap_duration
     // but its sectors were really driven.
-    const sector1Index = useMemo(() => buildSectorIndex(laps, sessionStartMs, 1), [laps, sessionStartMs])
-    const sector2Index = useMemo(() => buildSectorIndex(laps, sessionStartMs, 2), [laps, sessionStartMs])
-    const sector3Index = useMemo(() => buildSectorIndex(laps, sessionStartMs, 3), [laps, sessionStartMs])
+    const sector1Index = useMemo(() => {
+        const idx = buildSectorIndex(laps, sessionStartMs, 1)
+        annotatePb(idx)
+        return idx
+    }, [laps, sessionStartMs])
+    const sector1Best = useMemo(() => buildBestTimeline(sector1Index), [sector1Index])
+    const sector2Index = useMemo(() => {
+        const idx = buildSectorIndex(laps, sessionStartMs, 2)
+        annotatePb(idx)
+        return idx
+    }, [laps, sessionStartMs])
+    const sector2Best = useMemo(() => buildBestTimeline(sector2Index), [sector2Index])
+    const sector3Index = useMemo(() => {
+        const idx = buildSectorIndex(laps, sessionStartMs, 3)
+        annotatePb(idx)
+        return idx
+    }, [laps, sessionStartMs])
+    const sector3Best = useMemo(() => buildBestTimeline(sector3Index), [sector3Index])
+    const sectors = useMemo(() => ([
+        { index: sector1Index, best: sector1Best },
+        { index: sector2Index, best: sector2Best },
+        { index: sector3Index, best: sector3Best },
+    ]), [sector1Best, sector1Index, sector2Best, sector2Index, sector3Best, sector3Index])
     const pbIndex = useMemo(() => new Map([...lapIndex].map(([key, value]) => [key, value.filter(v => v.isPb)])),[lapIndex])
     const sessionBest = useMemo(() => buildSessionBest(completedLaps, sessionStartMs), [completedLaps, sessionStartMs])
     const bestTime = sessionBest[sessionBest.length - 1]?.best ?? null
@@ -24,5 +44,5 @@ export function useSessionIndexes(positions: Position[], intervals: Interval[], 
     const pitIndex = useMemo(() => buildTimeIndex(pits, sessionStartMs, r => ({pitDuration: r.pit_duration}), r => new Date(r.date).getTime() - r.pit_duration * 1000), [pits, sessionStartMs])
     const stintIndex = useMemo(() => buildStintIndex(stints), [stints])
     const lapMilestones = useMemo(() => buildLapMilestones(completedLaps, sessionStartMs), [completedLaps, sessionStartMs])
-    return { positionIndex, intervalIndex, lapIndex, sector1Index, sector2Index, sector3Index, pbIndex, sessionBest, completedLaps, pitIndex, timedLapIndex, stintIndex, lapMilestones }
+    return { positionIndex, intervalIndex, lapIndex, sector1Index, sector1Best, sector2Index, sector2Best, sector3Index, sector3Best, sectors, pbIndex, sessionBest, completedLaps, pitIndex, timedLapIndex, stintIndex, lapMilestones }
 }

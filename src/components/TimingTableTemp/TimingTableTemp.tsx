@@ -1,6 +1,6 @@
 import { formatLapTime, formatSectorTime } from "@/lib/format";
 import { useSessionIndexes } from "@/lib/hooks/useSessionIndexes";
-import { driverStatus, latestAt, searchLatest, type DriverStatus, type SectorPoint } from "@/lib/replay/timeIndex";
+import { driverStatus, latestAt, searchLatest, type BestPoint, type DriverStatus, type SectorPoint } from "@/lib/replay/timeIndex";
 import type { Driver } from "@/lib/types/openf1";
 import { useReplayStore } from "@/store/replayStore";
 import styles from './TimingTableTemp.module.css'
@@ -9,26 +9,38 @@ type TimingRow = {
     driverNumber: number;
     acronym: string;
     teamColor: string; // hex from /v1/drivers team_colour
-    s1: number | null,
-    s2: number | null, 
-    s3: number | null,
+    s1: {durationS: number, state: 'session' | 'pb' | 'normal' | null} | null,
+    s2: {durationS: number, state: 'session' | 'pb' | 'normal' | null} | null,
+    s3: {durationS: number, state: 'session' | 'pb' | 'normal' | null} | null
     lastLap: string;
     best: {durationS: number, setAtMs: number} | null
     status: DriverStatus
 }
 
+type SectorData = { index: Map<number, SectorPoint[]>, best: BestPoint[] }
+
 type Props = {
     drivers: Driver[],
     lapIndex: ReturnType<typeof useSessionIndexes>['lapIndex'],
-    S1: ReturnType<typeof useSessionIndexes>['sector1Index'],
-    S2: ReturnType<typeof useSessionIndexes>['sector2Index'],
-    S3: ReturnType<typeof useSessionIndexes>['sector3Index'],
+    sectors: SectorData[]
     timedLapIndex: ReturnType<typeof useSessionIndexes>['timedLapIndex'],
     pbIndex: ReturnType<typeof useSessionIndexes>['pbIndex'],
     sessionBest: ReturnType<typeof useSessionIndexes>['sessionBest']
 }
 
-export default function TimingTableTemp({drivers, lapIndex, S1, S2, S3,  timedLapIndex, pbIndex, sessionBest} : Props) {
+function sectorState(point: SectorPoint | null, best: BestPoint[], cursorMs: number): 'session' | 'pb' | 'normal' | null {
+    const rec = searchLatest(best, cursorMs)
+    if(point === null || rec === null) {
+        return null
+    }
+    if(point.duration <= rec.best) {
+        return 'session'
+    } else if (point.isPb) {
+        return 'pb'
+    } return 'normal'
+}
+
+export default function TimingTableTemp({drivers, lapIndex, sectors, timedLapIndex, pbIndex, sessionBest} : Props) {
     const cursor = useReplayStore(s => s.cursor)
     const rec = searchLatest(sessionBest, cursor)
     const rows: TimingRow[] = []
@@ -36,18 +48,18 @@ export default function TimingTableTemp({drivers, lapIndex, S1, S2, S3,  timedLa
         const lap = latestAt(timedLapIndex, driver.driver_number, cursor)
         const bestLap = latestAt(pbIndex, driver.driver_number, cursor)
         const laps = lapIndex.get(driver.driver_number) ?? []
-        const sectors: (SectorPoint | null)[] = [
-            latestAt(S1, driver.driver_number, cursor),
-            latestAt(S2, driver.driver_number, cursor),
-            latestAt(S3, driver.driver_number, cursor)
+        const sectorPoints: (SectorPoint | null)[] = [
+            latestAt(sectors[0].index, driver.driver_number, cursor),
+            latestAt(sectors[1].index, driver.driver_number, cursor),
+            latestAt(sectors[2].index, driver.driver_number, cursor)
         ]
         rows.push({
             driverNumber: driver.driver_number, 
             acronym: driver.name_acronym, 
             teamColor: `#${driver.team_colour}`,
-            s1: sectors[0] ? sectors[0].duration : null,
-            s2: sectors[1] ? sectors[1].duration : null,
-            s3: sectors[2] ? sectors[2].duration : null,
+            s1: sectorPoints[0] ? {durationS: sectorPoints[0].duration, state: sectorState(sectorPoints[0], sectors[0].best, cursor)} : null,
+            s2: sectorPoints[1] ? {durationS: sectorPoints[1].duration, state: sectorState(sectorPoints[1], sectors[1].best, cursor)} : null,
+            s3: sectorPoints[2] ? {durationS: sectorPoints[2].duration, state: sectorState(sectorPoints[2], sectors[2].best, cursor)} : null,
             lastLap: lap ? formatLapTime(lap.duration) : '-',
             best: bestLap ? { durationS: bestLap.duration, setAtMs: bestLap.t} : null,
             status: driverStatus(laps, cursor, (rec?.best ?? null))
@@ -85,9 +97,9 @@ export default function TimingTableTemp({drivers, lapIndex, S1, S2, S3,  timedLa
                 <span className={`${styles.num} tnum`}>{row.driverNumber}</span>
             </span>
             <span className={`${styles.right} ${styles.status}`} data-status={row.status}>{row.status}</span>
-            <span className={`${styles.right} ${styles.sector} ${styles.sectorFirst} tnum`}>{formatSectorTime(row.s1)}</span>
-            <span className={`${styles.right} ${styles.sector} tnum`}>{formatSectorTime(row.s2)}</span>
-            <span className={`${styles.right} ${styles.sector} tnum`}>{formatSectorTime(row.s3)}</span>
+            <span className={`${styles.right} ${styles.sector} ${styles.sectorFirst} tnum`} data-state={row.s1?.state}>{formatSectorTime(row.s1?.durationS ?? null)}</span>
+            <span className={`${styles.right} ${styles.sector} tnum`} data-state={row.s2?.state}>{formatSectorTime(row.s2?.durationS ?? null)}</span>
+            <span className={`${styles.right} ${styles.sector} tnum`} data-state={row.s3?.state}>{formatSectorTime(row.s3?.durationS ?? null)}</span>
             <span className={`${styles.right} ${styles.lastLap} tnum`}>{row.lastLap}</span>
             {row.best
                 ? <span className={`${styles.right} ${styles.bestLap} tnum`}>{formatLapTime(row.best.durationS)}</span>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { annotatePb, buildLapMilestones, buildSectorIndex, buildSessionBest, buildTimeIndex, driverStatus, isDriverOut, searchLatest, type LapMilestone, type LapPoint } from "./timeIndex";
+import { annotatePb, buildBestTimeline, buildLapMilestones, buildSectorIndex, buildSessionBest, buildTimeIndex, driverStatus, isDriverOut, searchLatest, type LapMilestone, type LapPoint } from "./timeIndex";
 import { atSec, makeCompletedLap, makeLap, makePosition, START } from "./testFactories";
 
 const makeLapPoint = (overrides: Partial<LapPoint> = {}): LapPoint => ({
@@ -247,5 +247,75 @@ describe('buildSectorIndex', () => {
             makeLap({date_start: null, duration_sector_1: 30, duration_sector_2: 30, duration_sector_3: 20, lap_duration: null})
         ]
         expect(buildSectorIndex(laps, START, 1).get(1)?.map(idx => idx.duration)).toEqual([20])
+    })
+})
+
+
+
+describe('buildBestTimeline', () => {
+    // A point as the sector indexes produce them; isPb is per-driver and irrelevant here,
+    // because this timeline is the record across ALL drivers.
+    const point = (t: number, duration: number) => ({ t, duration, isPb: false })
+
+    it('records a new entry only when the session record improves', () => {
+        const index = new Map([
+            [1, [point(1_000, 30)]],
+            [16, [point(2_000, 28)]],
+        ])
+        expect(buildBestTimeline(index)).toEqual([
+            { t: 1_000, best: 30, driverNumber: 1 },
+            { t: 2_000, best: 28, driverNumber: 16 },
+        ])
+    })
+
+    it('ignores a time that does not beat the standing record', () => {
+        const index = new Map([
+            [1, [point(1_000, 28)]],
+            [16, [point(2_000, 29)]],   // slower, arrives later
+        ])
+        expect(buildBestTimeline(index)).toEqual([
+            { t: 1_000, best: 28, driverNumber: 1 },
+        ])
+    })
+
+    it('leaves the record with whoever set it first when two times are equal', () => {
+        // Strict `<`: matching the record is not beating it, which is also how the
+        // timing table breaks ties.
+        const index = new Map([
+            [1, [point(1_000, 28)]],
+            [16, [point(2_000, 28)]],
+        ])
+        expect(buildBestTimeline(index)).toEqual([
+            { t: 1_000, best: 28, driverNumber: 1 },
+        ])
+    })
+
+    it('orders by time, not by the order drivers appear in the map', () => {
+        // Driver 16 is first in the map but set his time later. Without the sort the
+        // running minimum would start from 27 and swallow the earlier 30.
+        const index = new Map([
+            [16, [point(2_000, 27)]],
+            [1, [point(1_000, 30)]],
+        ])
+        expect(buildBestTimeline(index)).toEqual([
+            { t: 1_000, best: 30, driverNumber: 1 },
+            { t: 2_000, best: 27, driverNumber: 16 },
+        ])
+    })
+
+    it('walks every point of every driver, not just the first', () => {
+        const index = new Map([
+            [1, [point(1_000, 30), point(3_000, 26)]],
+            [16, [point(2_000, 28), point(4_000, 29)]],
+        ])
+        expect(buildBestTimeline(index)).toEqual([
+            { t: 1_000, best: 30, driverNumber: 1 },
+            { t: 2_000, best: 28, driverNumber: 16 },
+            { t: 3_000, best: 26, driverNumber: 1 },
+        ])
+    })
+
+    it('returns an empty timeline for an empty index', () => {
+        expect(buildBestTimeline(new Map())).toEqual([])
     })
 })

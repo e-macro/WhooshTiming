@@ -37,7 +37,7 @@ type Props = {
 }
 
 const RaceView = ({drivers, positions, intervals, laps, pits, championshipDrivers, championshipTeams, raceControl, stints, location, fastestLap, meetingName, sessionName, sessionStartMs, totalLaps, sessionKey, sessionType, meetingKey, outlineFailed}: Props) => {
-    const { positionIndex, intervalIndex, lapIndex, sector1Index, sector2Index, sector3Index, pbIndex, sessionBest, timedLapIndex, completedLaps, pitIndex, stintIndex, lapMilestones } = useSessionIndexes(positions, intervals, laps, pits, stints, sessionStartMs)
+    const { positionIndex, intervalIndex, lapIndex, sectors, pbIndex, sessionBest, timedLapIndex, completedLaps, pitIndex, stintIndex, lapMilestones } = useSessionIndexes(positions, intervals, laps, pits, stints, sessionStartMs)
     const statusMilestones = useMemo(() => buildTrackStatus(raceControl, sessionStartMs), [raceControl, sessionStartMs])
     return (
     <div className={styles.page}>
@@ -72,9 +72,7 @@ const RaceView = ({drivers, positions, intervals, laps, pits, championshipDriver
             drivers={drivers}
             lapIndex={lapIndex}
             timedLapIndex={timedLapIndex}
-            S1={sector1Index}
-            S2={sector2Index}
-            S3={sector3Index}
+            sectors={sectors}
             pbIndex={pbIndex}
             sessionBest={sessionBest}
         />}

@@ -126,3 +126,20 @@
 .lastLap {
   color: var(--text-dim);
 }
+
+/* Sector colours follow broadcast convention and reuse the lap-time tokens, so a
+   purple sector and a purple lap mean the same thing across the app:
+   purple = session record, green = the driver's own best, yellow = slower than
+   their own best. A cell with no time keeps the neutral base colour. */
+.sector[data-state="session"] {
+  color: var(--time-fastest);
+  font-weight: 600;
+}
+
+.sector[data-state="pb"] {
+  color: var(--time-pb);
+}
+
+.sector[data-state="normal"] {
+  color: var(--time-slow);
+}

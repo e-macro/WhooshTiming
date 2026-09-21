@@ -4,6 +4,7 @@ export type TimePoint<T> = T & {t: number}
 export type LapPoint = TimePoint<{ duration: number; lapNumber: number; isPb: boolean, isPitOutLap: boolean}> // duration in seconds, t in miliseconds
 export type CompletedLap = Lap & { lap_duration: number, date_start: string }
 export type LapMilestone = { t: number, lapNumber: number}
+export type BestPoint = {t: number, best: number, driverNumber: number}
 
 export function buildTimeIndex<R extends { driver_number: number}, T>(records: R[], startMs: number, toPoint: (record: R) => T, toTime: (record: R) => number): Map<number, TimePoint<T>[]> {
     const driver = new Map<number, TimePoint<T>[]>()
@@ -19,7 +20,7 @@ export function buildTimeIndex<R extends { driver_number: number}, T>(records: R
     return driver
 }
 
-export type SectorPoint = TimePoint<{ duration: number }>  // duration in seconds, t in milliseconds
+export type SectorPoint = TimePoint<{ duration: number, isPb: boolean }>  // duration in seconds, t in milliseconds
 
 /**
  * One index per sector: "when did this driver cross the end of sector N, and how long did
@@ -57,7 +58,7 @@ export function buildSectorIndex(laps: Lap[], sessionStartMs: number, sectorNumb
             points = []
             index.set(lap.driver_number, points)
         }
-        points.push({ t, duration })
+        points.push({ t, duration, isPb: false })
     }
     return index
 }
@@ -91,7 +92,7 @@ export function latestAt<P extends {t: number}>(index: Map<number, P[]>, driverN
     return searchLatest(points, cursorMs)
 }
 
-export function annotatePb(index: Map<number, LapPoint[]>) {
+export function annotatePb<P extends {duration: number, isPb: boolean}>(index: Map<number, P[]>) { //function must calculate running minimum at array's order
     for (const points of index.values()) {
         let best = Infinity;
         for (const point of points) {
@@ -117,6 +118,24 @@ export function buildSessionBest(completedLaps: CompletedLap[], startMs: number)
         if (p.duration < best) {
             best = p.duration
             result.push({t: p.t, best: p.duration, driverNumber: p.driverNumber, lapNumber: p.lapNumber}) // t in ms, duration in s
+        }
+    }
+    return result
+}
+
+export function buildBestTimeline(idx: Map<number, SectorPoint[]>): BestPoint[] {
+    const points = [...idx].flatMap(([key, value]) => value.map(v => ({
+        driverNumber: key,
+        duration: v.duration,
+        t: v.t
+    })))
+    points.sort((a, b) => a.t - b.t)
+    const result: {t: number, best: number, driverNumber: number}[] = []
+    let best = Infinity
+    for (const p of points) {
+        if (p.duration < best) {
+            best = p.duration
+            result.push({t: p.t, best: p.duration, driverNumber: p.driverNumber}) // t in ms, duration in s
         }
     }
     return result
