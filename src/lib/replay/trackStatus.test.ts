@@ -100,13 +100,14 @@ describe('buildTrackStatus', () => {
         ];
         expect(buildTrackStatus(messages, START)).toEqual([]);
     })
-    it('sets status to chequered flag', () => {
+    it('sets status to chequered flag and expects to be changed afterwards (Quali situations(', () => {
         const messages = [
             makeMessage({ category: 'Flag', flag: 'CHEQUERED', scope: 'Track', message: 'CHEQUERED FLAG', date: atSec(100)}),
             makeMessage({ category: 'Flag', flag: 'GREEN', scope: 'Track', message: 'TRACK CLEAR', date: atSec(250)})
         ]
         expect(buildTrackStatus(messages, START)).toEqual([
-            { t: 100000, status: 'chequered' }
+            { t: 100000, status: 'chequered' },
+            { t: 250000, status: 'green'}
         ])
     })
 })

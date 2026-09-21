@@ -1,0 +1,128 @@
+.wrap {
+  overflow: hidden;
+  padding: 8px 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 40px minmax(90px, 1fr) 84px repeat(3, 68px) 88px 88px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.head {
+  font-family: var(--font-data);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--text-faint);
+}
+
+.pos {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+/* Same baseline rule as the race table: the 14px acronym and the 12px number
+   share a baseline, while non-text boxes opt back into centring. */
+.driver {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.teamBar {
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+/* Fixed widths so nothing downstream drifts row to row. */
+.acronym {
+  width: 40px;
+  flex-shrink: 0;
+}
+
+.num {
+  width: 18px;
+  text-align: right;
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.right {
+  text-align: right;
+}
+
+/* Status is broadcast jargon, not a number — data font for the look, but no
+   tabular-nums, which only affects digits. Colour carries the meaning:
+   ON LAP is the only "something is happening now" state, OUT LAP borrows the
+   pit token because that is where the driver just came from, and the two
+   inactive states recede. */
+.status {
+  font-family: var(--font-data);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+
+.status[data-status="ON LAP"] {
+  color: var(--time-pb);
+}
+
+.status[data-status="OUT LAP"] {
+  color: var(--pit);
+}
+
+/* The best lap is what the classification is built on, so it reads as the
+   primary number; the last lap is context and recedes. */
+.best {
+  font-weight: 600;
+}
+
+.last {
+  color: var(--text-dim);
+}
+
+/* "NO TIME" is a word in a numeric column — drop the tabular figures it does
+   not need and mute it, so an empty result never looks like a lap time. */
+.noTime {
+  font-family: var(--font-data);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+
+/* The three sector cells read as one group, so they are set a notch smaller and
+   dimmer than the lap times they build up to, and a hairline marks where the
+   group starts. */
+.sector {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.sectorFirst {
+  border-left: 1px solid var(--border);
+  padding-left: 10px;
+  margin-left: -10px;
+}
+
+/* Best lap decides the order, so it is the primary number of the row;
+   the last lap is context. */
+.bestLap {
+  font-weight: 600;
+}
+
+.lastLap {
+  color: var(--text-dim);
+}

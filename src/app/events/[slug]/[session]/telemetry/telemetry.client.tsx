@@ -66,9 +66,9 @@ export default function TelemetryClient({ sessionKey }: Props) {
         lapNumbers.add(lap.lap_number)
     }
     const sortedLapNumbers = Array.from(lapNumbers).sort((a, b) => a - b)
-    const driverLaps = (laps.data ?? []).filter((l): l is CompletedLap => l.driver_number === activeDrivers[0] && l.lap_duration !== null)
+    const driverLaps = (laps.data ?? []).filter((l): l is CompletedLap => l.driver_number === activeDrivers[0] && l.lap_duration !== null && l.date_start !== null)
     const activeLap = lapNumber ?? findFastestLap(driverLaps)?.lap_number
-    const lapByDriver = new Map((laps.data ?? []).filter((l): l is CompletedLap => l.lap_number === activeLap && l.lap_duration !== null).map(i => [i.driver_number, i]))
+    const lapByDriver = new Map((laps.data ?? []).filter((l): l is CompletedLap => l.lap_number === activeLap && l.lap_duration !== null && l.date_start !== null).map(i => [i.driver_number, i]))
     const entries: TelemetryEntry[] = []
     const seen = new Set<string>()
     for (const num of activeDrivers) {

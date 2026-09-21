@@ -30,9 +30,6 @@ export function buildTrackStatus(messages: RaceControl[], startMs: number): Trac
     for(const p of points) {
         const next = p.status
         if (next !== null && next !== current) {
-            if (current === 'chequered') {
-                break
-            }
             statuses.push({ t: p.t, status: next })
             current = next
         }

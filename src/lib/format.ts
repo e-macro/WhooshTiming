@@ -12,6 +12,7 @@ export const formatGap = (value: number | string | null, nullText: string): stri
     return value
 }
 
+
 export function formatLapTime(seconds: number): string {
     const totalMs = Math.round(seconds * 1000);
     const minutes = Math.floor(totalMs / 60000)
@@ -19,6 +20,18 @@ export function formatLapTime(seconds: number): string {
     const ms = Math.floor(totalMs % 1000)
     return `${minutes}:${String(secs).padStart(2, "0")}.${String(ms).padStart(3, "0")}`
 }
+
+export function formatSectorTime(seconds: number | null): string {
+    if(seconds === null) {
+        return '-'
+    }
+    const totalMs = Math.round(seconds * 1000);
+    if(totalMs < 60000) {
+        return `${String(Math.floor(totalMs / 1000))}.${String(Math.floor(totalMs % 1000)).padStart(3, '0')}`
+    } 
+    return formatLapTime(seconds)
+}
+
 const WEEKDAYS_UK = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'] as const
 
 /**

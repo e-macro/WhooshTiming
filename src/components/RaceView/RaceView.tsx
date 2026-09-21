@@ -12,6 +12,7 @@ import TrackMap from '../TrackMap/TrackMap';
 import FastestLap from '../FastestLap/FastestLap';
 import type { CompletedLap } from '@/lib/replay/timeIndex';
 import Link from 'next/link';
+import TimingTableTemp from '../TimingTableTemp/TimingTableTemp';
 
 type Props = {
     drivers: Driver[],
@@ -30,12 +31,13 @@ type Props = {
     sessionStartMs: number,
     totalLaps: number,
     sessionKey: string,
+    sessionType: string
     meetingKey: string,
     outlineFailed: boolean,
 }
 
-const RaceView = ({drivers, positions, intervals, laps, pits, championshipDrivers, championshipTeams, raceControl, stints, location, fastestLap, meetingName, sessionName, sessionStartMs, totalLaps, sessionKey, meetingKey, outlineFailed}: Props) => {
-    const { positionIndex, intervalIndex, lapIndex, sessionBest, completedLaps, pitIndex, stintIndex, lapMilestones } = useSessionIndexes(positions, intervals, laps, pits, stints, sessionStartMs)
+const RaceView = ({drivers, positions, intervals, laps, pits, championshipDrivers, championshipTeams, raceControl, stints, location, fastestLap, meetingName, sessionName, sessionStartMs, totalLaps, sessionKey, sessionType, meetingKey, outlineFailed}: Props) => {
+    const { positionIndex, intervalIndex, lapIndex, sector1Index, sector2Index, sector3Index, pbIndex, sessionBest, timedLapIndex, completedLaps, pitIndex, stintIndex, lapMilestones } = useSessionIndexes(positions, intervals, laps, pits, stints, sessionStartMs)
     const statusMilestones = useMemo(() => buildTrackStatus(raceControl, sessionStartMs), [raceControl, sessionStartMs])
     return (
     <div className={styles.page}>
@@ -56,7 +58,7 @@ const RaceView = ({drivers, positions, intervals, laps, pits, championshipDriver
 
         <div className={styles.top}>
         <TrackStatusFrame milestones={statusMilestones}>
-        <TimingTable
+        {sessionType === 'Race' ? <TimingTable
             drivers={drivers}
             positionIndex={positionIndex}
             intervalIndex={intervalIndex}
@@ -65,7 +67,17 @@ const RaceView = ({drivers, positions, intervals, laps, pits, championshipDriver
             pitIndex={pitIndex}
             stintIndex={stintIndex}
             lapMilestones={lapMilestones}
-        />
+        /> :
+        <TimingTableTemp
+            drivers={drivers}
+            lapIndex={lapIndex}
+            timedLapIndex={timedLapIndex}
+            S1={sector1Index}
+            S2={sector2Index}
+            S3={sector3Index}
+            pbIndex={pbIndex}
+            sessionBest={sessionBest}
+        />}
         </TrackStatusFrame>
         <div className={styles.mapColumn}>
         <TrackMap

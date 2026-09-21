@@ -1,4 +1,4 @@
-import type { Location } from "../types/openf1";
+import type { Lap, Location, Position } from "../types/openf1";
 import type { CompletedLap } from "./timeIndex";
 
 export const START = Date.parse("2026-01-01T00:00:00+00:00");
@@ -25,4 +25,25 @@ export const makeLocation = (overrides: Partial<Location> = {}): Location => ({
     z: 0,
     date: '2026-01-01T00:00:00+00:00',
     ...overrides,
+})
+
+export const makePosition = (overrides: Partial<Position> = {}): Position => ({
+    session_key: 1,
+    driver_number: 1,
+    position: 1,
+    date: '2025-01-01T00:00:00+00:00',
+    ...overrides
+})
+
+export const makeLap = (overrides: Partial<Lap> = {}): Lap => ({
+    session_key: 1,
+    driver_number: 1,
+    lap_number: 1,
+    lap_duration: 0,
+    duration_sector_1: 0,
+    duration_sector_2: 0,
+    duration_sector_3: 0,
+    is_pit_out_lap: false,
+    date_start: '2025-01-01T00:00:00+00:00',
+    ...overrides
 })

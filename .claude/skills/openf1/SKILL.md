@@ -51,13 +51,117 @@ spelling.
 | `meetings`, `sessions` | one record per event | `sessions` has no `meeting_name`; join on `meeting_key`. `?year=` works here but **not** on `session_result`. |
 | `position` | event-based | A record only when a position changes — **and classification reshuffles produce records for retired cars too**. Never use as an "is the car alive" signal. |
 | `intervals` | ~every 4 s | `gap_to_leader` / `interval` are `number \| string \| null` — `"+1 LAP"` appears as a string, `null` early in the race before gaps settle. |
-| `laps` | one per lap per driver | `lap_duration` is `null` for in/out laps — filter before indexing. `date_start` is the lap start, so lap *completion* = `date_start + lap_duration`. |
+| `laps` | one per lap per driver | `date_start` is the lap start, so lap *completion* = `date_start + lap_duration`. `lap_duration` is often `null` for in/out laps **in races** — but see the practice-session caveat below, where it is usually a number and includes garage time. Also carries `segments_sector_1/2/3` and the speed-trap fields `i1_speed`, `i2_speed`, `st_speed`. |
 | `pit` | one per stop | **`date` is the pit-lane exit, not entry.** Shift by `-pit_duration` to get the entry moment. |
 | `stints` | lap ranges | `lap_end` may be `null` for an ongoing stint. Tyre age = `tyre_age_at_start + (currentLap - lap_start)`. |
 | `race_control` | messages | `category`: `Flag` / `SafetyCar` / `Drs` / `Other` / `SessionStatus`. `flag` is `null` for non-flag categories. `scope`: `Track` / `Sector` / `Driver` / `None`. |
 | `location` | x/y/z at ~3.7 Hz | ~0.5M records per race — always fetch in windows. |
 | `car_data` | ~3.6 Hz | `speed`, `throttle` (real 0–100 %), `brake` (**binary 0/100, not pressure**), `drs` (coded), `n_gear`, `rpm`. One lap ≈ 300 records. |
 | `championship_drivers` / `championship_teams` | beta | Query by `session_key`. Gives `points_start` / `points_current` — no need to aggregate `session_result` yourself. |
+
+## Practice laps include garage time — `is_pit_out_lap` does not catch it
+
+Measured on Melbourne 2026 FP1 (`11227`), 487 laps across all drivers:
+
+- fastest lap **80.267 s**; **37 laps longer than 5× that**, the worst **1497 s** (25 minutes)
+- only **24** laps have `lap_duration === null`
+- of the 41 laps over 3× the best, only **7** are flagged `is_pit_out_lap`
+
+So in practice sessions a "lap" spans whatever happened between two crossings of the line,
+including sitting in the garage. Filtering by `is_pit_out_lap === false` does **not** remove them,
+and `lap_duration === null` is not the signal either.
+
+Consequences:
+- personal-best / fastest-lap logic is safe (a 1497 s lap never wins a minimum)
+- anything that asks "is the driver **on** a lap right now" is **not** safe: the naive rule
+  (cursor between `date_start` and `date_start + lap_duration`) marks a parked car as ON LAP for
+  25 minutes. A representativeness bound is needed — e.g. within ~120 % of the session best,
+  which on this session keeps 178 of 463 timed laps.
+
+## Practice / qualifying are classified by best lap, not by `position`
+
+`position` records exist for a practice session but do not mean what they mean in a race.
+Melbourne 2026 FP1 (`11227`): the first records are `(#1, P1) (#3, P2) (#5, P3) (#6, P4)` —
+driver-number order at the green light, not a classification.
+
+The real order is by **best lap so far**. `session_result` confirms it exactly:
+
+```
+P1 #16 80.267   P2 #44 80.736   P3 #3 80.789   P4 #6 81.087
+best-lap order:  #16, #44, #3, #6   ← identical
+```
+
+For a *replay* do not read `session_result` directly — it is the final classification and would
+spoil the session from t=0. Compute the order at the cursor from laps completed so far; drivers
+with no time yet sort to the bottom.
+
+## Lap records do not chain, and `date_start` can be null
+
+Melbourne 2026 FP1, HUL (#27): the gap between one lap's computed end (`date_start + duration`)
+and the next lap's `date_start` ranges from **−4.9 s to +4.9 s**. Start and duration are measured
+independently, so laps overlap or leave holes.
+
+Consequences for any "what is the driver doing right now" logic derived from `laps`:
+- a positive gap is real dead time — the driver is in the pit lane
+- a negative gap means the first seconds of a lap still fall inside the previous lap's window, so
+  the status shown at the start of a fast lap can be the *previous* lap's (e.g. OUT LAP)
+- accuracy is therefore ±5 s at lap boundaries; `laps` cannot do better. If that ever matters,
+  switch the "is he moving" question to `location` or `car_data` speed.
+
+`date_start` is also **nullable** (one lap in this session). `new Date(null).getTime()` is `0`, so
+such a record lands in a time index with a wildly negative `t`, breaking the sort that
+`searchLatestIndex` depends on — silently. Filter on `date_start` too, not just `lap_duration`.
+
+## The chequered flag is in the data — and there can be three of them
+
+`race_control` carries `category: 'Flag'`, `flag: 'CHEQUERED'`, `scope: 'Track'`. Do not infer the
+end of a session from "the leader completed the final lap":
+
+- **Race** (Interlagos 2024): exactly one, and it is the *second-to-last* message of the session —
+  only `SESSION FINISHED` follows.
+- **Practice** (Melbourne FP1): exactly one, at `02:30:00` — the scheduled end. Practice ends on the
+  clock, so a leader-based rule has nothing to work with.
+- **Qualifying** (Melbourne): **three** — one per segment. These are ready-made Q1/Q2/Q3 boundaries,
+  which matters because `qualifying_phase` never reports `1`.
+
+`SESSION FINISHED` is equally non-unique: it also appears three times in qualifying. Neither
+message means "the session is over"; both mean "this segment is over".
+
+Consequence for `buildTrackStatus`: treating a chequered flag as a reason to stop consuming
+messages is correct only for a race, and silently freezes qualifying on "chequered" from the end of
+Q1 onwards.
+
+## The session is not over when one stream ends
+
+Melbourne 2026 FP1: Bottas's session-best lap (1:24.022, matching `session_result` exactly)
+completes at **t = 3 608 392 ms**, while the last `/position` record is at **3 608 365 ms** —
+**27 ms earlier**.
+
+Deriving the replay length from a single stream therefore makes real data unreachable: the cursor
+never advances far enough for that personal best to be found, and the table shows the previous one
+(1:24.671) with no error anywhere. Lap completion (`date_start + lap_duration`) and position
+records are independent measurements and do not agree at the boundary.
+
+Rule: the replay length is the **latest moment any rendered stream can produce**, not the end of
+whichever stream you happened to pick.
+
+## Session types: three values, five kinds of session
+
+`session_type` only ever takes `Practice` / `Qualifying` / `Race`. A sprint weekend maps
+`Sprint Qualifying` → `Qualifying` and `Sprint` → `Race`. That is exactly right for choosing the
+*timing model*, but it cannot tell a Sprint from a Grand Prix — use `session_name` for anything
+that depends on the specific session (sprint points, SQ1/SQ2/SQ3 labels).
+
+## `qualifying_phase` never says 1
+
+In `race_control` for Melbourne 2026 qualifying (`11230`) the distinct values are `2`, `3` and
+`null` — there is no `1`. Q1 is not tagged; it is whatever precedes the first `2`. Deriving
+segment boundaries therefore means "Q1 until the first phase 2 marker", not "read phase 1".
+
+`session_result` for a qualifying session confirms the array shape:
+`duration: [Q1, Q2, Q3]` and `gap_to_leader: [Q1, Q2, Q3]`, plus `dnf` / `dns` / `dsq` /
+`number_of_laps`. Segment results are therefore ready-made — `race_control` is only needed for
+*when* each segment started.
 
 ## Endpoints do not cover the same set of drivers
 

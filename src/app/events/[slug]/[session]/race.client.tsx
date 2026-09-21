@@ -9,6 +9,7 @@ import { useReplayTick } from "@/lib/hooks/useReplayTick";
 import RaceView from "@/components/RaceView/RaceView";
 import { findFastestLap } from "@/lib/replay/trackMap";
 import type { CompletedLap } from "@/lib/replay/timeIndex";
+import { toDuration } from "@/lib/replay/duration";
 
 type Props = { sessionKey: string, slug: string };
 
@@ -37,6 +38,7 @@ export default function RaceClient({ sessionKey, slug }: Props) {
   const intervals = useQuery({
     queryKey: ['intervals', sessionKey],
     queryFn: () => openf1.intervals(Number(sessionKey)),
+    enabled: session.data?.[0].session_type === 'Race'
   })
   const pits = useQuery({
     queryKey: ['pits', sessionKey],
@@ -45,10 +47,12 @@ export default function RaceClient({ sessionKey, slug }: Props) {
   const driversStandings = useQuery({
     queryKey: ['driversStandings', sessionKey],
     queryFn: () => openf1.championshipDrivers(Number(sessionKey)),
+    enabled: session.data?.[0].session_type === 'Race'
   })
   const teamsStandings = useQuery({
     queryKey: ['teamsStandings', sessionKey],
     queryFn: () => openf1.championshipTeams(Number(sessionKey)),
+    enabled: session.data?.[0].session_type === 'Race'
   })
   const raceControl = useQuery({
     queryKey: ['raceControl', sessionKey],
@@ -64,7 +68,7 @@ export default function RaceClient({ sessionKey, slug }: Props) {
     enabled: !!session.data?.[0]
   })
   
-  const completedLap = laps.data?.filter((l): l is CompletedLap => l.lap_duration !== null) ?? []
+  const completedLap = laps.data?.filter((l): l is CompletedLap => l.lap_duration !== null && l.date_start !== null) ?? []
   const fastestLap = findFastestLap(completedLap)
   const location = useQuery({
     queryKey: ['location', sessionKey, fastestLap?.driver_number, fastestLap?.lap_number],
@@ -75,21 +79,17 @@ export default function RaceClient({ sessionKey, slug }: Props) {
     },
     enabled: !!fastestLap
   })
-  const queries = [drivers, positions, laps, session, intervals, pits, driversStandings, teamsStandings, raceControl, stints];
+  const queries = [drivers, positions, laps, session, pits, raceControl, stints];
   const state = queryStateOf(queries)
   useReplayTick()
   useEffect(() => {
-    if (!session.data?.[0] || !positions.data) {
+    if (!session.data?.[0] || !positions.data || !laps.data) {
       return
     }
     const startMs = new Date(session.data[0].date_start).getTime()
-    const endMs = positions.data.reduce((acc, n) => Math.max(acc, new Date(n.date).getTime()), 0)
-    if(endMs === 0) {
-      return
-    }
-    const duration = endMs - startMs;
+    const duration = toDuration(positions.data, laps.data, startMs)
     setDuration(duration);
-  }, [setDuration, session.data, positions.data])
+  }, [setDuration, session.data, positions.data, laps.data])
   
   if (state.isPending) {
     return <QueryStateCard variant="loading" text={state.loadingText} />
@@ -99,17 +99,18 @@ export default function RaceClient({ sessionKey, slug }: Props) {
   }
   // Invariant: guards above returned for any pending/error query,
   // so every .data below is defined.
+  const sessionType = session.data![0].session_type
   const startMs = new Date(session.data![0].date_start).getTime()
   const totalLaps = laps.data!.reduce((acc, n) => Math.max(acc, n.lap_number), 0)
   return (
     <RaceView 
     drivers={drivers.data!}
     positions={positions.data!} 
-    intervals={intervals.data!} 
+    intervals={intervals.data! ?? []} 
     laps={laps.data!}
     pits={pits.data!}
-    championshipDrivers={driversStandings.data!}
-    championshipTeams={teamsStandings.data!}
+    championshipDrivers={driversStandings.data! ?? []}
+    championshipTeams={teamsStandings.data! ?? []}
     raceControl={raceControl.data!}
     stints={stints.data!}
     meetingName={meeting.data?.[0]?.meeting_name}
@@ -117,6 +118,7 @@ export default function RaceClient({ sessionKey, slug }: Props) {
     location={location.data ?? []}
     fastestLap={fastestLap}
     sessionKey={sessionKey} 
+    sessionType={sessionType}
     meetingKey={slug}
     totalLaps={totalLaps} 
     sessionStartMs={startMs}
