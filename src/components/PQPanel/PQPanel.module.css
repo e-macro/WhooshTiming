@@ -1,0 +1,102 @@
+.wrap {
+  padding: 14px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.heading {
+  font-family: var(--font-data);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Same baseline rule as FastestLap and the timing rows: mixed type sizes share
+   a baseline, non-text boxes opt back into centring. */
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 20px;
+}
+
+/* Fixed width so the three driver blocks start on the same column. */
+.label {
+  width: 20px;
+  flex-shrink: 0;
+  font-family: var(--font-data);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+}
+
+.teamBar {
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.driver {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.acronym {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.num {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+/* Purple: a sector record is the same kind of fact as a fastest lap, so it
+   carries the same token. */
+.time {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--time-fastest);
+}
+
+.empty {
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+/* The theoretical lap is a derived total, so it sits below a divider rather
+   than among the records it is made of. */
+.theoretical {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.theoreticalLabel {
+  font-family: var(--font-data);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+
+.theoreticalTime {
+  font-size: 16px;
+  font-weight: 700;
+}

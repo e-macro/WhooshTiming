@@ -12,7 +12,8 @@ import TrackMap from '../TrackMap/TrackMap';
 import FastestLap from '../FastestLap/FastestLap';
 import type { CompletedLap } from '@/lib/replay/timeIndex';
 import Link from 'next/link';
-import TimingTableTemp from '../TimingTableTemp/TimingTableTemp';
+import TimingTablePQ from '../TimingTablePQ/TimingTablePQ';
+import PQPanel from '../PQPanel/PQPanel';
 
 type Props = {
     drivers: Driver[],
@@ -68,14 +69,15 @@ const RaceView = ({drivers, positions, intervals, laps, pits, championshipDriver
             stintIndex={stintIndex}
             lapMilestones={lapMilestones}
         /> :
-        <TimingTableTemp
+        <TimingTablePQ
             drivers={drivers}
             lapIndex={lapIndex}
             timedLapIndex={timedLapIndex}
             sectors={sectors}
             pbIndex={pbIndex}
             sessionBest={sessionBest}
-        />}
+        />
+        }
         </TrackStatusFrame>
         <div className={styles.mapColumn}>
         <TrackMap
@@ -88,7 +90,9 @@ const RaceView = ({drivers, positions, intervals, laps, pits, championshipDriver
             lapIndex={lapIndex}
             lapMilestones={lapMilestones}
             outlineFailed={outlineFailed}/>
-        <FastestLap sessionBest={sessionBest} drivers={drivers} />
+        {sessionType === 'Race' ? <FastestLap sessionBest={sessionBest} drivers={drivers} />
+        : <PQPanel sectors={sectors} drivers={drivers} />
+        }
         </div>
         </div>
 

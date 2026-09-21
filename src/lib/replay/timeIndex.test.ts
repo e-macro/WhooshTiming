@@ -255,7 +255,7 @@ describe('buildSectorIndex', () => {
 describe('buildBestTimeline', () => {
     // A point as the sector indexes produce them; isPb is per-driver and irrelevant here,
     // because this timeline is the record across ALL drivers.
-    const point = (t: number, duration: number) => ({ t, duration, isPb: false })
+    const point = (t: number, duration: number, lapNumber = 1) => ({ t, duration, isPb: false, lapNumber })
 
     it('records a new entry only when the session record improves', () => {
         const index = new Map([

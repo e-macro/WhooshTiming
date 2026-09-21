@@ -5,10 +5,10 @@
 
 .row {
   display: grid;
-  grid-template-columns: 40px minmax(90px, 1fr) 84px repeat(3, 68px) 88px 88px;
+  grid-template-columns: 36px minmax(84px, 1fr) 78px repeat(3, 62px) 80px 80px 74px;
   align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
+  gap: 8px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--border);
   font-size: 14px;
 }
@@ -113,8 +113,8 @@
 
 .sectorFirst {
   border-left: 1px solid var(--border);
-  padding-left: 10px;
-  margin-left: -10px;
+  padding-left: 8px;
+  margin-left: -8px;
 }
 
 /* Best lap decides the order, so it is the primary number of the row;
@@ -142,4 +142,17 @@
 
 .sector[data-state="normal"] {
   color: var(--time-slow);
+}
+
+/* A sector carried over from an earlier lap: the number is still true, it is just
+   no longer current. Opacity rather than a colour change, so the purple/green/yellow
+   meaning survives — freshness and pace are separate facts about the same cell. */
+.sector[data-stale="true"] {
+  opacity: 0.45;
+}
+
+/* Gap is read against the best lap it is derived from, so the two sit together
+   and the gap closes the row. */
+.gap {
+  color: var(--text-dim);
 }

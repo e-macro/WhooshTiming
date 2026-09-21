@@ -5,6 +5,7 @@ export type LapPoint = TimePoint<{ duration: number; lapNumber: number; isPb: bo
 export type CompletedLap = Lap & { lap_duration: number, date_start: string }
 export type LapMilestone = { t: number, lapNumber: number}
 export type BestPoint = {t: number, best: number, driverNumber: number}
+export type SectorData = { index: Map<number, SectorPoint[]>, best: BestPoint[] }
 
 export function buildTimeIndex<R extends { driver_number: number}, T>(records: R[], startMs: number, toPoint: (record: R) => T, toTime: (record: R) => number): Map<number, TimePoint<T>[]> {
     const driver = new Map<number, TimePoint<T>[]>()
@@ -20,7 +21,7 @@ export function buildTimeIndex<R extends { driver_number: number}, T>(records: R
     return driver
 }
 
-export type SectorPoint = TimePoint<{ duration: number, isPb: boolean }>  // duration in seconds, t in milliseconds
+export type SectorPoint = TimePoint<{ duration: number, isPb: boolean, lapNumber: number }>  // duration in seconds, t in milliseconds
 
 /**
  * One index per sector: "when did this driver cross the end of sector N, and how long did
@@ -58,7 +59,7 @@ export function buildSectorIndex(laps: Lap[], sessionStartMs: number, sectorNumb
             points = []
             index.set(lap.driver_number, points)
         }
-        points.push({ t, duration, isPb: false })
+        points.push({ t, duration, isPb: false, lapNumber: lap.lap_number })
     }
     return index
 }
