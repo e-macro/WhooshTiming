@@ -14,6 +14,7 @@ type TimingRow = {
     s3: {durationS: number, state: 'session' | 'pb' | 'normal' | null, stale: boolean} | null
     lastLap: string;
     best: {durationS: number, setAtMs: number} | null
+    inSegment: boolean,
     status: DriverStatus
 }
 
@@ -23,7 +24,8 @@ type Props = {
     sectors: SectorData[]
     timedLapIndex: ReturnType<typeof useSessionIndexes>['timedLapIndex'],
     pbIndex: ReturnType<typeof useSessionIndexes>['pbIndex'],
-    sessionBest: ReturnType<typeof useSessionIndexes>['sessionBest']
+    sessionBest: ReturnType<typeof useSessionIndexes>['sessionBest'],
+    segments: ReturnType<typeof useSessionIndexes>['segmentMilestones']
 }
 
 function sectorState(point: SectorPoint | null, best: BestPoint[], cursorMs: number): 'session' | 'pb' | 'normal' | null {
@@ -38,9 +40,10 @@ function sectorState(point: SectorPoint | null, best: BestPoint[], cursorMs: num
     } return 'normal'
 }
 
-export default function TimingTablePQ({drivers, lapIndex, sectors, timedLapIndex, pbIndex, sessionBest} : Props) {
+export default function TimingTablePQ({drivers, lapIndex, sectors, timedLapIndex, pbIndex, sessionBest, segments} : Props) {
     const cursor = useReplayStore(s => s.cursor)
     const rec = searchLatest(sessionBest, cursor)
+    const segmentStart = searchLatest(segments, cursor)
     const rows: TimingRow[] = []
     for (const driver of drivers) {
         const lap = latestAt(timedLapIndex, driver.driver_number, cursor)
@@ -61,6 +64,7 @@ export default function TimingTablePQ({drivers, lapIndex, sectors, timedLapIndex
             s3: sectorPoints[2] ? {durationS: sectorPoints[2].duration, state: sectorState(sectorPoints[2], sectors[2].best, cursor), stale: sectorPoints[2].lapNumber !== newestLap} : null,
             lastLap: lap ? formatLapTime(lap.duration) : '-',
             best: bestLap ? { durationS: bestLap.duration, setAtMs: bestLap.t} : null,
+            inSegment: bestLap ? bestLap.t >= (segmentStart?.t ?? 0) : false,
             status: driverStatus(laps, cursor, (rec?.best ?? null))
         })
     }
@@ -71,7 +75,9 @@ export default function TimingTablePQ({drivers, lapIndex, sectors, timedLapIndex
             return 1
         } else if (b.best === null) {
             return -1
-        } 
+        } else if (a.inSegment !== b.inSegment) {
+            return a.inSegment ? -1 : 1
+        }
         return a.best.durationS - b.best.durationS || a.best.setAtMs - b.best.setAtMs
     })
     const leaderBest = rows[0]?.best?.durationS ?? null
@@ -85,12 +91,12 @@ export default function TimingTablePQ({drivers, lapIndex, sectors, timedLapIndex
             <span className={styles.right}>S2</span>
             <span className={styles.right}>S3</span>
             <span className={styles.right}>LAST LAP</span>
-            <span className={styles.right}>BEST LAP</span>
             <span className={styles.right}>GAP</span>
+            <span className={styles.right}>BEST LAP</span>
         </div>
 
         {rows.map((row, idx) => (
-            <div key={row.driverNumber} className={styles.row}>
+            <div key={row.driverNumber} className={styles.row} data-in-segment={row.inSegment}>
             <span className={`${styles.pos} tnum`}>{idx+1}</span>
             <span className={styles.driver}>
                 <i className={styles.teamBar} style={{ background: row.teamColor }} />
@@ -102,11 +108,7 @@ export default function TimingTablePQ({drivers, lapIndex, sectors, timedLapIndex
             <span className={`${styles.right} ${styles.sector} tnum`} data-state={row.s2?.state} data-stale={row.s2?.stale}>{formatSectorTime(row.s2?.durationS ?? null)}</span>
             <span className={`${styles.right} ${styles.sector} tnum`} data-state={row.s3?.state} data-stale={row.s3?.stale}>{formatSectorTime(row.s3?.durationS ?? null)}</span>
             <span className={`${styles.right} ${styles.lastLap} tnum`}>{row.lastLap}</span>
-            {/* 
-            gap: rows[0].driverNumber === driver.driver_number ? formatLapTime((bestLap?.duration ?? null))
-                : formatGap((bestLap && rows[0].best ? rows[0].best?.durationS-(bestLap?.duration) : null), 'NO TIME'),
-             */}
-            <span className={`${styles.right} ${styles.lastLap} tnum`}>{row.best === null ? '-'
+            <span className={`${styles.right} ${styles.gap} tnum`}>{row.best === null ? '-'
                 : idx === 0 ? formatLapTime(row.best.durationS)
                 : leaderBest === null ? '-'
                 : formatGap((row.best.durationS) - leaderBest, '-')}

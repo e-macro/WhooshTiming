@@ -73,6 +73,14 @@ describe('annotatePb', () => {
         expect(index.get(1)![0].isPb).toBe(true)
         expect(index.get(44)![0].isPb).toBe(true)
     })
+    it('FOR QUALI: Separates Q1 times from other quali segments', () => {
+        const index = new Map([
+            [1, [makeLapPoint({ t: 0, duration: 90}), makeLapPoint({ t: 10000, duration: 100})]],
+        ])
+        annotatePb(index, [0, 5000, 10000])
+        expect(index.get(1)![0].isPb).toBe(true)
+        expect(index.get(1)![1].isPb).toBe(true)
+    })
 })
 
 const START_2025 = Date.parse('2025-01-01T00:00:00+00:00')

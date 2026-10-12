@@ -131,6 +131,37 @@ Consequence for `buildTrackStatus`: treating a chequered flag as a reason to sto
 messages is correct only for a race, and silently freezes qualifying on "chequered" from the end of
 Q1 onwards.
 
+### For "segment over", trust `SESSION FINISHED`, not the flag
+
+Checked across ~75 qualifying sessions 2024–2026: the two arrive together (0.0–0.4 s apart) in the
+normal case, but only `SESSION FINISHED` is reliable:
+
+- **A segment that ends under a red flag has no chequered flag at all.** Mexico City 2024 Q2
+  (`9621`): `RED FLAG` + `SESSION ABORTED` at 21:39:50, then `SESSION FINISHED` at 21:42:29 while
+  the clock is already stopped, then Q3. Interlagos 2024 Q2 (`9627`) is the same. Track status
+  stays `'red'` until the next segment starts.
+- **Stray chequered flags after the end** — Zandvoort 2026 Q (`11349`) has six more, ~20 min after Q3.
+- Consequence: a FINISHED that arrives with no running period open is still the "segment over"
+  signal — a period builder that only closes open periods drops it.
+
+`SESSION STARTED` can also lag the green light: Singapore 2026 SQ1 (`11379`) logs it 2.2 s after
+`GREEN LIGHT - PIT EXIT OPEN` (other segments: ~0.1 s), so the summed running time falls short of
+the regulation length and a countdown ends at `0:01`. Do not expect running time to add up to
+exactly 18/15/12 min — Melbourne 2026 Q3 sums to 13:00.
+
+### Practice: a red flag does NOT stop the clock
+
+Checked across 2025–2026 practice: `ABORTED`/`STARTED` pairs appear under red flags exactly as in
+qualifying, but the first `SESSION STARTED` → last `SESSION FINISHED` is **60:00 of wall time**
+(±0.1 s) regardless. Melbourne 2025 FP1: two red flags, wall 60:00.005, summed running periods only
+41:56. So summing periods (the qualifying model) under-counts practice by up to ~25 min.
+
+- Practice ending under a red flag has **no `SESSION FINISHED`** (Suzuka 2025 FP2, Miami 2025 FP1,
+  Spielberg 2026 FP1) — the last status is `ABORTED`.
+- Outlier: Montreal 2026 FP1 (`11281`) runs 79:00 wall despite a 60:00 schedule.
+- Pre-season test days (`Day 1/2/3`) have irregular status sequences (FINISHED without STARTED,
+  STARTED twice) — do not build on them.
+
 ## The session is not over when one stream ends
 
 Melbourne 2026 FP1: Bottas's session-best lap (1:24.022, matching `session_result` exactly)
@@ -144,6 +175,27 @@ records are independent measurements and do not agree at the boundary.
 
 Rule: the replay length is the **latest moment any rendered stream can produce**, not the end of
 whichever stream you happened to pick.
+
+## Deleted lap times live only in free text
+
+Stewards delete lap times for track limits, but `/laps` keeps the deleted lap with its full
+`lap_duration` — nothing in that endpoint marks it. The deletion exists only as a `race_control`
+message, and the structured fields are useless for matching it:
+
+```
+driver_number = null   lap_number = null
+"CAR 44 (HAM) TIME 1:36.101 DELETED - TRACK LIMITS AT TURN …"
+"CAR 30 (LAW) LAP DELETED - TRACK LIMITS AT TURN 2 LAP 6 16:xx"
+```
+
+Melbourne 2026 qualifying (`11230`): 9 deletion messages, **0** with `driver_number` or
+`lap_number` set, and only 3 of 9 name the time. Everything else — the car, and often the lap
+number — is inside the free-text `message` in two different shapes.
+
+So honouring deletions means parsing undocumented strings in two formats. **Deliberately not
+done** (2026-09-28): the format can change silently, and a deleted lap only distorts anything when
+it was the driver's best at that cursor moment. Revisit only if a visibly wrong classification
+shows up.
 
 ## Session types: three values, five kinds of session
 

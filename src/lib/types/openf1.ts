@@ -118,7 +118,7 @@ export interface RaceControl {
   lap_number: number,
   meeting_key: number,
   message: string,
-  qualifying_phase: number | null,
+  qualifying_phase: 1 | 2 | 3 | null,
   scope: string | null,
   sector: number | null,
   session_key: number

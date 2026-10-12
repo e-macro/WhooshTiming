@@ -1,6 +1,6 @@
 import type { Lap } from "../types/openf1";
 
-export type TimePoint<T> = T & {t: number}
+export type TimePoint<T = unknown> = T & {t: number}
 export type LapPoint = TimePoint<{ duration: number; lapNumber: number; isPb: boolean, isPitOutLap: boolean}> // duration in seconds, t in miliseconds
 export type CompletedLap = Lap & { lap_duration: number, date_start: string }
 export type LapMilestone = { t: number, lapNumber: number}
@@ -93,10 +93,15 @@ export function latestAt<P extends {t: number}>(index: Map<number, P[]>, driverN
     return searchLatest(points, cursorMs)
 }
 
-export function annotatePb<P extends {duration: number, isPb: boolean}>(index: Map<number, P[]>) { //function must calculate running minimum at array's order
+export function annotatePb<P extends {t: number, duration: number, isPb: boolean}>(index: Map<number, P[]>, boundaries?: number[]) { //function must calculate running minimum at array's order
     for (const points of index.values()) {
         let best = Infinity;
+        let nextBoundary = 0
         for (const point of points) {
+            while (boundaries && nextBoundary < boundaries.length && point.t >= boundaries[nextBoundary]){
+                best = Infinity
+                nextBoundary++
+            }
             if (point.duration < best) {
                 point.isPb = true
                 best = point.duration

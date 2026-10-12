@@ -156,3 +156,10 @@
 .gap {
   color: var(--text-dim);
 }
+
+/* A time carried over from an earlier qualifying segment: still true, but not
+   what this segment is being decided on. The whole row recedes, so the eye reads
+   the drivers who have actually run in this segment first. */
+.row[data-in-segment="false"] {
+  opacity: 0.5;
+}

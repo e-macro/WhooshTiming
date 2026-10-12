@@ -27,10 +27,11 @@ type Props = {
   drivers: Driver[],
   positionIndex: ReturnType<typeof useSessionIndexes>['positionIndex'],
   championshipDrivers: ChampionshipDriver[]
-  championshipTeams: ChampionshipTeam[]
+  championshipTeams: ChampionshipTeam[],
+  sessionName: string
 }
 
-export default function StandingsSidebar({drivers, positionIndex, championshipDrivers, championshipTeams}: Props) {
+export default function StandingsSidebar({drivers, positionIndex, championshipDrivers, championshipTeams, sessionName}: Props) {
   const cursor = useReplayStore(s => s.cursor)
   const driversRow: DriverRow[] = []
   const teamRow: TeamRow[] = []
@@ -41,7 +42,7 @@ export default function StandingsSidebar({drivers, positionIndex, championshipDr
       continue
     }
     const position = latestAt(positionIndex, driver.driver_number, cursor)
-    const delta = position ? pointsForPosition(position.position) : 0
+    const delta = position ? pointsForPosition(position.position, sessionName) : 0
     const total = entry.points_start + delta
     const teamName = driver.team_name
     teamDeltas[teamName] = (teamDeltas[teamName] ?? 0) + delta

@@ -1,1 +1,1 @@
-export type SessionType = 'Race' | 'Qualifying' | 'Sprint' | 'Sprint Qualifying' | 'Practice'
+export type SessionType = 'Race' | 'Qualifying' | 'Practice'

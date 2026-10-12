@@ -67,7 +67,7 @@ export default function TimingTable({drivers, positionIndex, intervalIndex, lapI
               : 'normal',
       inPit: pit !== null && cursor <= pit.t + pit.pitDuration * 1000,
       compound,
-      tyreAge: stint && lap ? stint.tyre_age_at_start + (lap.lapNumber - stint.lap_start) : null,
+      tyreAge: stint ? stint.tyre_age_at_start + (currentLapPerDriver - stint.lap_start) : null,
       isOut
     })
   }

@@ -1,22 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { RaceControl } from "../types/openf1";
 import { buildTrackStatus } from "./trackStatus";
-import { atSec, START } from "./testFactories";
-
-const makeMessage = (overrides: Partial<RaceControl> = {}): RaceControl => ({
-    category: 'flag',
-    date: '2026-01-01T00:00:00+00:00',
-    driver_number: 1,
-    flag: null,
-    lap_number: 1,
-    meeting_key: 1,
-    message: 'DOUBLE YELLOW ON SECTOR 1',
-    qualifying_phase: null,
-    scope: null,
-    sector: 1,
-    session_key: 1,
-    ...overrides
-})
+import { atSec, makeMessage, START } from "./testFactories";
 
 describe('buildTrackStatus', () => {
     it('handles a full safety car cycle', () => {

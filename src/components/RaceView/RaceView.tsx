@@ -14,6 +14,8 @@ import type { CompletedLap } from '@/lib/replay/timeIndex';
 import Link from 'next/link';
 import TimingTablePQ from '../TimingTablePQ/TimingTablePQ';
 import PQPanel from '../PQPanel/PQPanel';
+import SegmentLabel from '../SegmentLabel/SegmentLabel';
+import PracticeLabel from '../PracticeLabel/PracticeLabel';
 
 type Props = {
     drivers: Driver[],
@@ -38,7 +40,7 @@ type Props = {
 }
 
 const RaceView = ({drivers, positions, intervals, laps, pits, championshipDrivers, championshipTeams, raceControl, stints, location, fastestLap, meetingName, sessionName, sessionStartMs, totalLaps, sessionKey, sessionType, meetingKey, outlineFailed}: Props) => {
-    const { positionIndex, intervalIndex, lapIndex, sectors, pbIndex, sessionBest, timedLapIndex, completedLaps, pitIndex, stintIndex, lapMilestones } = useSessionIndexes(positions, intervals, laps, pits, stints, sessionStartMs)
+    const { positionIndex, intervalIndex, lapIndex, sectors, pbIndex, sessionBest, timedLapIndex, completedLaps, pitIndex, stintIndex, lapMilestones, segmentMilestones, segmentPeriods, segmentFinishes } = useSessionIndexes(positions, intervals, laps, pits, stints, raceControl, sessionStartMs)
     const statusMilestones = useMemo(() => buildTrackStatus(raceControl, sessionStartMs), [raceControl, sessionStartMs])
     return (
     <div className={styles.page}>
@@ -52,7 +54,11 @@ const RaceView = ({drivers, positions, intervals, laps, pits, championshipDriver
             </div>
             <Link href={`/events/${meetingKey}/${sessionKey}/telemetry`} className={styles.linkButton}>Телеметрія</Link>
         </div>
-        <LapCounter completedLaps={completedLaps} sessionStartMs={sessionStartMs} totalLaps={totalLaps}/>
+        {sessionType === 'Race'
+        ? <LapCounter completedLaps={completedLaps} sessionStartMs={sessionStartMs} totalLaps={totalLaps}/> 
+        : sessionType === 'Practice' 
+        ? <PracticeLabel periods={segmentPeriods}/>
+        : <SegmentLabel segments={segmentMilestones} sessionName={sessionName} periods={segmentPeriods} segmentFinishes={segmentFinishes}/>}
         </header>
 
         <ReplayControls />
@@ -76,6 +82,7 @@ const RaceView = ({drivers, positions, intervals, laps, pits, championshipDriver
             sectors={sectors}
             pbIndex={pbIndex}
             sessionBest={sessionBest}
+            segments={segmentMilestones}
         />
         }
         </TrackStatusFrame>
@@ -97,7 +104,12 @@ const RaceView = ({drivers, positions, intervals, laps, pits, championshipDriver
         </div>
 
         <div className={styles.bottom}>
-        <StandingsSidebar drivers={drivers} positionIndex={positionIndex} championshipDrivers={championshipDrivers} championshipTeams={championshipTeams}/>
+        <StandingsSidebar 
+        drivers={drivers} 
+        positionIndex={positionIndex} 
+        championshipDrivers={championshipDrivers} 
+        championshipTeams={championshipTeams}
+        sessionName={sessionName}/>
         </div>
     </div>
     );

@@ -1,0 +1,8 @@
+/* Sits in the same slot as LapCounter, so it carries the same weight and colour —
+   the two are alternatives, not different kinds of thing. */
+.segment {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}

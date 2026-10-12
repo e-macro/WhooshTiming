@@ -1,4 +1,4 @@
-import type { Lap, Location, Position } from "../types/openf1";
+import type { Lap, Location, Position, RaceControl } from "../types/openf1";
 import type { CompletedLap } from "./timeIndex";
 
 export const START = Date.parse("2026-01-01T00:00:00+00:00");
@@ -45,5 +45,20 @@ export const makeLap = (overrides: Partial<Lap> = {}): Lap => ({
     duration_sector_3: 0,
     is_pit_out_lap: false,
     date_start: '2025-01-01T00:00:00+00:00',
+    ...overrides
+})
+
+export const makeMessage = (overrides: Partial<RaceControl> = {}): RaceControl => ({
+    category: 'flag',
+    date: '2026-01-01T00:00:00+00:00',
+    driver_number: 1,
+    flag: null,
+    lap_number: 1,
+    meeting_key: 1,
+    message: 'DOUBLE YELLOW ON SECTOR 1',
+    qualifying_phase: null,
+    scope: null,
+    sector: 1,
+    session_key: 1,
     ...overrides
 })
