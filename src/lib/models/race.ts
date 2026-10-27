@@ -6,6 +6,8 @@ export type MeetingListItem = {
     circuit: string,
     country: string,
     dateStart: string,
+    dateEnd: string,
+    gmtOffset: string,
     round: number | null,
     status: 'past' | 'upcoming' | 'cancelled'
 }
@@ -15,6 +17,7 @@ export type SessionListItem = {
     meetingKey: string,
     sessionName: string,
     dateStart: string,
+    gmtOffset: string,
     status: 'past' | 'upcoming' | 'cancelled'
 }
 
@@ -24,7 +27,9 @@ export function toMeetingListItem(meeting: Meeting, nowMs: number): Omit<Meeting
         name: meeting.meeting_name,
         circuit: meeting.circuit_short_name,
         country: meeting.country_name,
-        dateStart: meeting.date_start.slice(0, 10),
+        dateStart: meeting.date_start,
+        dateEnd: meeting.date_end,
+        gmtOffset: meeting.gmt_offset,
         status: meeting.is_cancelled ? 'cancelled'
             : new Date(meeting.date_start).getTime() > nowMs ? 'upcoming'
             : 'past'
@@ -36,7 +41,8 @@ export function toSessionListItem(meeting: string, session: Session, nowMs: numb
         sessionKey: String(session.session_key),
         meetingKey: meeting,
         sessionName: session.session_name,
-        dateStart: session.date_start.slice(0, 10),
+        dateStart: session.date_start,
+        gmtOffset: session.gmt_offset,
         status: session.is_cancelled ? 'cancelled'
             : new Date(session.date_start).getTime() > nowMs ? 'upcoming'
             : 'past'

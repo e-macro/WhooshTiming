@@ -1,4 +1,4 @@
-import type { Lap, Location, Position, RaceControl } from "../types/openf1";
+import type { Lap, Location, Position, RaceControl, Session } from "../types/openf1";
 import type { CompletedLap } from "./timeIndex";
 
 export const START = Date.parse("2026-01-01T00:00:00+00:00");
@@ -60,5 +60,19 @@ export const makeMessage = (overrides: Partial<RaceControl> = {}): RaceControl =
     scope: null,
     sector: 1,
     session_key: 1,
+    ...overrides
+})
+
+export const makeSession = (overrides: Partial<Session> = {}): Session => ({
+    session_key: 1,
+    meeting_key: 1,
+    session_name: 'Test',          // "Race" | "Qualifying" | "Sprint" | ...
+    session_type: 'Test',         // "Race" | "Qualifying" | "Practice"
+    date_start: '2026-01-01T00:00:00+00:00',
+    date_end: '2026-01-01T02:00:00+00:00',
+    circuit_short_name: 'Test',
+    country_name: 'Test',
+    is_cancelled: false,
+    year: 2026,
     ...overrides
 })

@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { useReplayTick } from "@/lib/hooks/useReplayTick";
 import RaceView from "@/components/RaceView/RaceView";
 import { findFastestLap } from "@/lib/replay/trackMap";
-import type { CompletedLap } from "@/lib/replay/timeIndex";
+import { isCompletedLap, lapDateWindow } from "@/lib/replay/timeIndex";
 import { toDuration } from "@/lib/replay/duration";
 
 type Props = { sessionKey: string, slug: string };
@@ -68,13 +68,12 @@ export default function RaceClient({ sessionKey, slug }: Props) {
     enabled: !!session.data?.[0]
   })
   
-  const completedLap = laps.data?.filter((l): l is CompletedLap => l.lap_duration !== null && l.date_start !== null) ?? []
+  const completedLap = laps.data?.filter(isCompletedLap) ?? []
   const fastestLap = findFastestLap(completedLap)
   const location = useQuery({
     queryKey: ['location', sessionKey, fastestLap?.driver_number, fastestLap?.lap_number],
     queryFn: () => {
-      const dateFrom = fastestLap!.date_start
-      const dateTo = new Date(new Date(fastestLap!.date_start).getTime() + fastestLap!.lap_duration! * 1000).toISOString()
+      const {dateFrom, dateTo} = lapDateWindow(fastestLap!)
       return openf1.location(Number(sessionKey), fastestLap!.driver_number, dateFrom, dateTo)
     },
     enabled: !!fastestLap

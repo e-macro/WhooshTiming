@@ -1,3 +1,4 @@
+import type { Point } from "../replay/trackMap";
 import type { CarData } from "../types/openf1"
 
 export type ChartPoint = {
@@ -27,7 +28,7 @@ export function toFractionSeries(records: CarData[], fractions: number[], pick: 
     }))
 }
 
-export function scalePoint(p: ChartPoint, s: ChartScale): {x: number, y: number} {
+export function scalePoint(p: ChartPoint, s: ChartScale): Point {
     const x = (p.t / s.xMax) * s.width
     const span = s.yMax - s.yMin
     const fraction = span === 0 ? 0.5 : (p.value - s.yMin) / span

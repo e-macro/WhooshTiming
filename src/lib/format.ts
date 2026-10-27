@@ -39,16 +39,49 @@ export function formatSectorTime(seconds: number | null): string {
 }
 
 const WEEKDAYS_UK = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'] as const
-
+const DAY_MONTH_UK = new Intl.DateTimeFormat('uk', { day: 'numeric', month: 'long', timeZone: 'UTC'}) 
+const pad = (n: number) => String(n).padStart(2, '0')
 /**
  * Session slot for the card: "пт, 01.08 · 13:30".
  * Rendered in UTC on purpose — the value is formatted on the server, and a
  * machine-local timezone would make the output depend on where it runs.
  */
-export function formatSessionSlot(iso: string): string {
-    const d = new Date(iso)
+export function formatSessionSlot(iso: string, gmtOffset: string): string {
+    const offset = parseGMTOffsetMS(gmtOffset)
+    const d = new Date(new Date(iso).getTime() + offset)
     if (Number.isNaN(d.getTime())) return ''
-    const pad = (n: number) => String(n).padStart(2, '0')
     const day = `${WEEKDAYS_UK[d.getUTCDay()]}, ${pad(d.getUTCDate())}.${pad(d.getUTCMonth() + 1)}`
     return `${day} · ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
 }
+
+function parseGMTOffsetMS(gmtOffset: string): number { 
+    let offset = gmtOffset
+    let sign = 1
+    if(gmtOffset.startsWith('-')) {
+        offset = gmtOffset.slice(1)
+        sign = -1
+    }
+    const [hours, minutes, seconds] = offset.split(':').map(n => Number(n))
+    return sign * (hours * 3600 +minutes* 60 +seconds) * 1000 
+}
+
+export function formatMeetingSlot(startIso: string, endIso: string, gmtOffset: string): string {
+    const offset = parseGMTOffsetMS(gmtOffset)
+    const start = new Date(new Date(startIso).getTime() + offset)
+    const end = new Date(new Date(endIso).getTime() + offset)
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return ''
+    const startMonth = start.getUTCMonth()
+    const endMonth = end.getUTCMonth()
+    const startDate = DAY_MONTH_UK.format(start)
+    const endDate = DAY_MONTH_UK.format(end)
+    const endYear = end.getUTCFullYear()
+    if (startMonth === endMonth) {
+        return `${start.getUTCDate()}–${endDate} ${endYear}`
+    }
+    // at this moment there was no F1 races held on New Year
+    // so no point to include both years - previous and current
+    return `${startDate} – ${endDate} ${endYear}` 
+
+}
+
+

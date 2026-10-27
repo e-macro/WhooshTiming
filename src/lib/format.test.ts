@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGap, formatLapTime, formatSectorTime, formatTime } from "./format";
+import { formatGap, formatLapTime, formatMeetingSlot, formatQPTime, formatSectorTime, formatTime } from "./format";
 
 describe('formatTime', () => {
     it('formats milliseconds into H:MM:SS format', () => {
@@ -47,5 +47,71 @@ describe('formatSectorTime', () => {
     it('rounds times if its miliseconds order is > 3 (like 59.9996)', () => {
         expect(formatSectorTime(59.9996)).toBe('1:00.000')
         expect(formatSectorTime(29.9996)).toBe('30.000')
+    })
+})
+
+describe('formatQPTime', () => {
+    it('formats milliseconds into M:SS', () => {
+        expect(formatQPTime(0)).toEqual('0:00')
+        expect(formatQPTime(61_000)).toEqual('1:01')
+    })
+    it('keeps a full practice hour as 60:00 instead of wrapping to 0:00', () => {
+        expect(formatQPTime(60 * 60_000)).toEqual('60:00')
+    })
+})
+
+describe('formatMeetingSlot', () => {
+    it('shows the dates of the track, not UTC — Las Vegas 2025 is 20–22, not 21–23', () => {
+        // First practice Thu 16:30 local, race Sat 22:00 local
+        expect(formatMeetingSlot('2025-11-21T00:30:00+00:00', '2025-11-23T06:00:00+00:00', '-08:00:00'))
+            .toEqual('20–22 листопада 2025')
+    })
+
+    it('handles offsets without a sign (the API sends "11:00:00", not "+11:00:00")', () => {
+        // Melbourne 2025
+        expect(formatMeetingSlot('2025-03-14T01:30:00+00:00', '2025-03-16T06:00:00+00:00', '11:00:00'))
+            .toEqual('14–16 березня 2025')
+    })
+
+    it('moves to the next day when a positive offset crosses midnight', () => {
+        // 20:00 UTC + 11 h = 07:00 next morning
+        expect(formatMeetingSlot('2025-03-13T20:00:00+00:00', '2025-03-15T20:00:00+00:00', '11:00:00'))
+            .toEqual('14–16 березня 2025')
+    })
+
+    it('writes both months, spaced en dash, when the weekend spans two months', () => {
+        expect(formatMeetingSlot('2025-05-30T11:30:00+00:00', '2025-06-01T13:00:00+00:00', '02:00:00'))
+            .toEqual('30 травня – 1 червня 2025')
+    })
+
+    it('applies the sign to minutes too, not only to hours', () => {
+        // End: 05:00 UTC − 5:30 = 23:30 on 31 May. Signing only the hours gives −4:30 → 00:30 on 1 June.
+        expect(formatMeetingSlot('2025-05-30T03:00:00+00:00', '2025-06-01T05:00:00+00:00', '-05:30:00'))
+            .toEqual('29–31 травня 2025')
+    })
+
+    it('treats "-00:30:00" as negative, even though its hours are -0', () => {
+        // 00:15 UTC − 0:30 = 23:45 the day before
+        expect(formatMeetingSlot('2025-05-30T00:15:00+00:00', '2025-05-31T12:00:00+00:00', '-00:30:00'))
+            .toEqual('29–31 травня 2025')
+    })
+
+    it('does not depend on the timezone of the machine it runs on', () => {
+        const original = process.env.TZ
+        try {
+            for (const tz of ['UTC', 'Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+                process.env.TZ = tz
+                expect(formatMeetingSlot('2025-11-21T00:30:00+00:00', '2025-11-23T06:00:00+00:00', '-08:00:00'))
+                    .toEqual('20–22 листопада 2025')
+            }
+        } finally {
+            process.env.TZ = original
+        }
+    })
+
+    it('returns an empty string instead of throwing on broken input', () => {
+        expect(formatMeetingSlot('nope', '2025-06-01T13:00:00+00:00', '02:00:00')).toEqual('')
+        expect(formatMeetingSlot('2025-05-30T11:30:00+00:00', 'nope', '02:00:00')).toEqual('')
+        expect(formatMeetingSlot('2025-05-30T11:30:00+00:00', '2025-06-01T13:00:00+00:00', 'xx')).toEqual('')
     })
 })

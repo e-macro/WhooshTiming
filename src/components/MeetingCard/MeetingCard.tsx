@@ -1,13 +1,14 @@
 import Link from "next/link";
 import styles from "./MeetingCard.module.css";
 import type { MeetingListItem } from "@/lib/models/race";
+import { formatMeetingSlot } from "@/lib/format";
 
 type Props = MeetingListItem & {
   /** The nearest upcoming race gets the "Незабаром" badge; others are just muted. */
   isNext?: boolean;
 };
 
-export default function MeetingCard({ slug, name, circuit, country, dateStart, round, status, isNext }: Props) {
+export default function MeetingCard({ slug, name, circuit, country, dateStart, dateEnd, gmtOffset, round, status, isNext }: Props) {
   const badge =
     status === "cancelled" ? "Скасовано"
     : status === "upcoming" && isNext ? "Незабаром"
@@ -24,7 +25,7 @@ export default function MeetingCard({ slug, name, circuit, country, dateStart, r
         {circuit} · {country}
       </p>
       <time className={`${styles.date} tnum`} dateTime={dateStart}>
-        {dateStart}
+        {formatMeetingSlot(dateStart, dateEnd, gmtOffset)}
       </time>
     </>
   );

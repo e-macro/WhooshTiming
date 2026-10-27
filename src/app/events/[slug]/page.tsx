@@ -1,8 +1,12 @@
 import SessionCard from "@/components/SessionCard/SessionCard";
+import TrackOutline, { OutlinePlaceholder } from "@/components/TrackOutline/TrackOutline";
 import { openf1 } from "@/lib/api/openf1";
+import { formatMeetingSlot } from "@/lib/format";
 import { buildSessionList } from "@/lib/models/race";
 import type { Session } from "@/lib/types/openf1";
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import styles from "./meeting.module.css";
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -21,14 +25,32 @@ export default async function MeetingPage({ params }: Props) {
     // eslint-disable-next-line react-hooks/purity
     const nowMs = Date.now()
     const sessions: Session[] = await openf1.sessions(Number(slug))
+    const meeting = await openf1.meeting(Number(slug))
     const sessionList = buildSessionList(slug, sessions, nowMs)
     const nextSlug = sessionList.find(r => r.status === 'upcoming')?.sessionKey
     
     return (
-        <div>
-            {sessionList.map(session => (
-                <SessionCard key={session.sessionKey} {...session} isNext={session.sessionKey === nextSlug}/>
-            ))}
-        </div>
+        <section className={styles.page}>
+            <header className={`card ${styles.hero}`}>
+                <div className={styles.heroText}>
+                    <p className={styles.eyebrow}>{meeting[0].circuit_short_name} · {meeting[0].country_name}</p>
+                    <h1 className={styles.title}>{meeting[0].meeting_name}</h1>
+                    <time className={`${styles.dates} tnum`} dateTime={meeting[0].date_start}>
+                        {formatMeetingSlot(meeting[0].date_start, meeting[0].date_end, meeting[0].gmt_offset)}
+                    </time>
+                </div>
+                <div className={styles.outline}>
+                    <Suspense fallback={<OutlinePlaceholder text="Завантажується контур…" />}>
+                        <TrackOutline circuitKey={meeting[0].circuit_key} nowMs={nowMs}/>
+                    </Suspense>
+                </div>
+            </header>
+            <h2 className={styles.sectionTitle}>Сесії</h2>
+            <div className={styles.sessions}>
+                {sessionList.map(session => (
+                    <SessionCard key={session.sessionKey} {...session} isNext={session.sessionKey === nextSlug}/>
+                ))}
+            </div>
+        </section>
     )
 }

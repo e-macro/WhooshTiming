@@ -1,0 +1,89 @@
+.page {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 48px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Hero: text on the left, track outline on the right */
+.hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 32px;
+  padding: 32px 40px;
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.eyebrow {
+  font-family: var(--font-data);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
+}
+
+.title {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.dates {
+  color: var(--text-dim);
+  font-size: 15px;
+}
+
+/* Fixed square: the fallback, the "unavailable" note and the drawn outline
+   all occupy exactly this box, so nothing shifts when the outline streams in. */
+.outline {
+  width: 220px;
+  aspect-ratio: 1;
+}
+
+.sectionTitle {
+  margin-top: 16px;
+  font-family: var(--font-data);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+
+.sessions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .page {
+    padding: 24px 16px;
+  }
+
+  /* Stack: outline goes under the text, centred and a little smaller */
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 24px;
+    gap: 24px;
+  }
+
+  .outline {
+    width: 180px;
+    justify-self: center;
+  }
+
+  .title {
+    font-size: 28px;
+  }
+}

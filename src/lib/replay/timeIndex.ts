@@ -147,6 +147,16 @@ export function buildBestTimeline(idx: Map<number, SectorPoint[]>): BestPoint[] 
     return result
 }
 
+export function isCompletedLap(lap: Lap): lap is CompletedLap {
+    return lap.lap_duration !== null && lap.date_start !== null
+}
+
+export function lapDateWindow(lap: CompletedLap): {dateFrom: string, dateTo: string}{
+    const dateFrom = lap.date_start
+    const dateTo = new Date(new Date(dateFrom).getTime() + lap.lap_duration * 1000).toISOString()
+    return {dateFrom, dateTo}
+}
+
 export function buildLapMilestones(completedLaps: CompletedLap[], startMs: number): LapMilestone[] {
     const points = completedLaps.map(l => ({
         t: new Date(l.date_start).getTime() + l.lap_duration * 1000 - startMs,

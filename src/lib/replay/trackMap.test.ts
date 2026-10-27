@@ -113,7 +113,7 @@ describe('boundaryTick', () => {
 })
 
 describe('carPositionAt', () => {
-    // Points carry x/y plus the engine's `t` (ms from session start).
+    // Point carry x/y plus the engine's `t` (ms from session start).
     const makeIndex = (pts: TimePoint<{ x: number, y: number }>[]) =>
         new Map<number, TimePoint<{ x: number, y: number }>[]>([[1, pts]])
 

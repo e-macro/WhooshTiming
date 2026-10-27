@@ -1,0 +1,44 @@
+/* The outline fills whatever square box the parent gives it —
+   size lives with the layout, not with the drawing. */
+.svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  /* Round caps poke past the outermost points; let them spill instead of clipping */
+  overflow: visible;
+}
+
+/* Hero outline: a quiet line drawing, brighter than the session map's tarmac
+   because here the shape itself is the content, not a backdrop for cars. */
+.track {
+  fill: none;
+  stroke: var(--text-dim);
+  stroke-width: 10;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Sector cuts: painted in the hero card colour, so they read as gaps.
+   Same numbers as the session map — same viewBox, same proportions. */
+.cut {
+  stroke: var(--surface);
+  stroke-width: 8;
+}
+
+.placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: var(--squircle-md);
+}
+
+.placeholderText {
+  color: var(--text-faint);
+  font-size: 13px;
+  max-width: 180px;
+}

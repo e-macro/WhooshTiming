@@ -254,6 +254,11 @@ but disabled, so the roster stays honest.
   has location data can still fail for the exact slice you ask for. Treat a 404 here as "no data",
   not as an error worth retrying, and make sure the UI can tell "request failed" apart from "still
   loading": `?? []` collapses both into an empty array and leaves the map spinning forever.
+- **"No results" is always a `404`, never `[]`** — on every endpoint, with body
+  `{"detail":"No results found."}`. Checked: `sessions?circuit_key=<unknown>`, `laps` of a
+  cancelled session (`11257`), `laps` of a future one (`11392`). Our `get()` turns that into an
+  `ApiError` with `status === 404`, so any code that iterates over candidates must catch it and
+  treat it as "this candidate is empty", or one missing piece throws through the whole loop.
 
 ## Reference sessions for testing
 

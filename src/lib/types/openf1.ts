@@ -14,6 +14,8 @@ export interface Meeting {
   country_code: string;
   location: string;
   date_start: string; // ISO 8601
+  date_end: string, // ISO 8601
+  gmt_offset: string,
   year: number;
   is_cancelled: boolean,
 }
@@ -25,7 +27,8 @@ export interface Session {
   session_type: string;          // "Race" | "Qualifying" | "Practice"
   date_start: string;
   date_end: string;
-  is_cancelled?: boolean,
+  gmt_offset: string;
+  is_cancelled: boolean,
   circuit_short_name: string;
   country_name: string;
   year: number;

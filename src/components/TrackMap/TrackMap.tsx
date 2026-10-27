@@ -1,7 +1,7 @@
 'use client'
 
 import type { Driver, Location } from "@/lib/types/openf1";
-import { applyTransform, boundaryTick, carPositionAt, computeTrackTransform, findSectorBoundaryIndexes, hasUsableOutline, MIN_OUTLINE_UNIQUE_RATIO } from "@/lib/replay/trackMap";
+import { applyTransform, buildTicks, carPositionAt, computeTrackTransform, findSectorBoundaryIndexes, hasUsableOutline, MIN_OUTLINE_UNIQUE_RATIO, buildSVGSegments } from "@/lib/replay/trackMap";
 import styles from "./TrackMap.module.css";
 import type { TrackStatusMilestone } from "@/lib/replay/trackStatus";
 import { useReplayStore } from "@/store/replayStore";
@@ -51,36 +51,8 @@ export default function TrackMap({ location, milestones, fastestLap, drivers, la
   const transform = useMemo(() => computeTrackTransform(location, VIEW_BOX_SIZE), [location])
   const points = useMemo(() => transform === null ? [] : location.map(p => applyTransform(p, transform)), [location, transform])
   const boundaries = useMemo(() => fastestLap ? findSectorBoundaryIndexes(location, fastestLap) : null, [location, fastestLap])
-  const segments = useMemo(() => {
-    const toAttr = (pts: {x: number, y: number}[]) => pts.map(p => `${p.x},${p.y}`).join(" ")
-    if (points.length === 0) {
-      return []
-    }
-    // Close the loop: the lap ends where it started, so the outline is a ring
-    // and every visible gap is painted by a background-coloured tick.
-    if(boundaries === null) {
-      return [toAttr([...points, points[0]])]
-    }
-    // Segments share the boundary point — the visual gap is painted by the
-    // background-coloured tick, so its size is constant on every track.
-    const [i1, i2] = boundaries
-    return [
-      toAttr(points.slice(0, i1 + 1)),
-      toAttr(points.slice(i1, i2 + 1)),
-      toAttr([...points.slice(i2), points[0]])
-    ]
-  }, [points, boundaries])
-  const ticks = useMemo(() => {
-    if (points.length < 2) {
-      return []
-    }
-    // Start/finish cut always exists; sector cuts join it when data allows.
-    const startFinish = boundaryTick(points, 0, TICK_HALF_LEN)
-    if (boundaries === null) {
-      return [startFinish]
-    }
-    return [startFinish, ...boundaries.map((idx) => boundaryTick(points, idx, TICK_HALF_LEN))]
-  }, [points, boundaries])
+  const segments = useMemo(() => buildSVGSegments(points, boundaries), [points, boundaries])
+  const ticks = useMemo(() => buildTicks(points, boundaries, TICK_HALF_LEN), [points, boundaries])
   const status = rec?.status ?? 'green'
   const outlineProblem = 
       outlineFailed ? 'Карта траси недоступна для цієї сесії' //HTTP 404

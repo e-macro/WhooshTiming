@@ -43,6 +43,9 @@ export const openf1 = {
   meetings: (year: number, opts?: CacheOpts) => get<Meeting>("meetings", { year }, opts),
   meeting: (meetingKey: number) => get<Meeting>('meetings', { meeting_key: meetingKey}),
   sessions: (meetingKey: number) => get<Session>("sessions", { meeting_key: meetingKey }),
+  sessionsByCircuit: (circuitKey: number) => get<Session>('sessions', {
+    circuit_key: circuitKey
+  }),
   raceSessions: (year: number, opts?: CacheOpts) => get<Session>("sessions", { year, session_name: "Race" }, opts),
   sessionsByYear: (year: number) => get<Session>('sessions', { year }),
   drivers: (sessionKey: number) => get<Driver>("drivers", { session_key: sessionKey }),

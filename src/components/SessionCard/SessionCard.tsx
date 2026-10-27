@@ -7,7 +7,7 @@ type Props = SessionListItem & {
     isNext?: boolean
 }
 
-export default function SessionCard({sessionKey, sessionName, meetingKey, dateStart, isNext, status}: Props) {
+export default function SessionCard({sessionKey, sessionName, meetingKey, dateStart, gmtOffset, isNext, status}: Props) {
     const badge =
     status === "cancelled" ? "Скасовано"
     : status === "upcoming" && isNext ? "Незабаром"
@@ -18,7 +18,7 @@ export default function SessionCard({sessionKey, sessionName, meetingKey, dateSt
             {badge && <span className={styles.badge}>{badge}</span>}
             <h2 className={styles.name}>{sessionName}</h2>
             <time className={`${styles.date} tnum`} dateTime={dateStart}>
-                {formatSessionSlot(dateStart)}
+                {formatSessionSlot(dateStart, gmtOffset)}
             </time>
         </>
     )
