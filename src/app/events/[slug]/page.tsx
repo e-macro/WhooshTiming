@@ -1,12 +1,14 @@
 import SessionCard from "@/components/SessionCard/SessionCard";
 import TrackOutline, { OutlinePlaceholder } from "@/components/TrackOutline/TrackOutline";
 import { openf1 } from "@/lib/api/openf1";
+import CircuitFacts from "@/components/CircuitFacts/CircuitFacts";
 import { formatMeetingSlot } from "@/lib/format";
 import { buildSessionList } from "@/lib/models/race";
 import type { Session } from "@/lib/types/openf1";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import styles from "./meeting.module.css";
+import { getCircuitInfo } from "@/lib/circuits/circuit";
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -28,6 +30,7 @@ export default async function MeetingPage({ params }: Props) {
     const meeting = await openf1.meeting(Number(slug))
     const sessionList = buildSessionList(slug, sessions, nowMs)
     const nextSlug = sessionList.find(r => r.status === 'upcoming')?.sessionKey
+    const circuitInfo = getCircuitInfo(meeting[0].circuit_key)
     
     return (
         <section className={styles.page}>
@@ -51,6 +54,12 @@ export default async function MeetingPage({ params }: Props) {
                     <SessionCard key={session.sessionKey} {...session} isNext={session.sessionKey === nextSlug}/>
                 ))}
             </div>
+            {circuitInfo !== null && (
+                <>
+                    <h2 className={styles.sectionTitle}>Про трасу</h2>
+                    <CircuitFacts info={circuitInfo} />
+                </>
+            )}
         </section>
     )
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGap, formatLapTime, formatMeetingSlot, formatQPTime, formatSectorTime, formatTime } from "./format";
+import { formatCountdownTime, formatGap, formatKilometers, formatLapTime, formatMeetingSlot, formatQPTime, formatSectorTime, formatTime } from "./format";
 
 describe('formatTime', () => {
     it('formats milliseconds into H:MM:SS format', () => {
@@ -113,5 +113,53 @@ describe('formatMeetingSlot', () => {
         expect(formatMeetingSlot('nope', '2025-06-01T13:00:00+00:00', '02:00:00')).toEqual('')
         expect(formatMeetingSlot('2025-05-30T11:30:00+00:00', 'nope', '02:00:00')).toEqual('')
         expect(formatMeetingSlot('2025-05-30T11:30:00+00:00', '2025-06-01T13:00:00+00:00', 'xx')).toEqual('')
+    })
+})
+
+
+describe('formatCountdownTime', () => {
+    const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN, DAY = 24 * HOUR
+
+    it('shows only MM:SS under an hour', () => {
+        expect(formatCountdownTime(59 * SEC)).toEqual('00:59')
+        expect(formatCountdownTime(59 * MIN + 59 * SEC)).toEqual('59:59')
+    })
+
+    it('adds hours, unpadded, under a day', () => {
+        expect(formatCountdownTime(HOUR)).toEqual('1:00:00')
+        expect(formatCountdownTime(23 * HOUR + 59 * MIN + 59 * SEC)).toEqual('23:59:59')
+    })
+
+    it('keeps the days when the hours are zero (Las Vegas: 3 days and half an hour out)', () => {
+        expect(formatCountdownTime(3 * DAY + 30 * MIN)).toEqual('3 д 00:30:00')
+    })
+
+    it('pads the hours once days lead, but not the days themselves', () => {
+        expect(formatCountdownTime(DAY + 5 * HOUR + 7 * MIN + 9 * SEC)).toEqual('1 д 05:07:09')
+        expect(formatCountdownTime(10 * DAY)).toEqual('10 д 00:00:00')
+    })
+
+    it('rounds down to the whole second', () => {
+        // The component switches to its fallback at <= 0, so the last visible tick is 00:00
+        expect(formatCountdownTime(999)).toEqual('00:00')
+        expect(formatCountdownTime(DAY - 1)).toEqual('23:59:59')
+    })
+})
+
+describe('formatKilometers', () => {
+    it('converts metres to kilometres with a Ukrainian decimal comma', () => {
+        expect(formatKilometers(5513)).toEqual('5,513 км') // Austin
+        expect(formatKilometers(7004)).toEqual('7,004 км') // Spa: zero inside the fraction
+    })
+
+    it('always shows exactly three decimals, keeping trailing zeros', () => {
+        // Significant-digit options drop these to "5,41" / "5" — lengths would not line up
+        expect(formatKilometers(5410)).toEqual('5,410 км')
+        expect(formatKilometers(5000)).toEqual('5,000 км')
+    })
+
+    it('keeps metre precision above 10 km', () => {
+        // A 4-significant-digit cap would round this to "12,35"
+        expect(formatKilometers(12345)).toEqual('12,345 км')
     })
 })

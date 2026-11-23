@@ -48,6 +48,14 @@
   color: var(--time-slow);
 }
 
+/* Countdown badge: the live number replaces "Незабаром" in the same slot.
+   Lowercase keeps "д" readable, tabular digits stop the badge from twitching. */
+.badge[data-variant="countdown"] {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
 .card[data-status="cancelled"] .badge {
   border-color: var(--accent);
   color: var(--accent);

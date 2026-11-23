@@ -103,11 +103,11 @@ describe('buildMeetingList', () => {
         ]
         const res = buildMeetingList(meetings, NOW)
         expect(res.map(r => r.dateStart)).toEqual([
-            '2025-12-01',
-            '2026-01-01',
-            '2026-02-01',
-            '2026-03-01',
-            '2026-04-01'
+            '2025-12-01T00:00:00+00:00',
+            '2026-01-01T00:00:00+00:00',
+            '2026-02-01T00:00:00+00:00',
+            '2026-03-01T00:00:00+00:00',
+            '2026-04-01T00:00:00+00:00'
         ])
     })
     it('ignores pre-season testing meetings', () => {
@@ -120,9 +120,9 @@ describe('buildMeetingList', () => {
         ]
         const res = buildMeetingList(meetings, NOW)
         expect(res.map(r => r.dateStart)).toEqual([
-            '2025-12-01',
-            '2026-02-01',
-            '2026-03-01'
+            '2025-12-01T00:00:00+00:00',
+            '2026-02-01T00:00:00+00:00',
+            '2026-03-01T00:00:00+00:00'
         ])
     })
 })

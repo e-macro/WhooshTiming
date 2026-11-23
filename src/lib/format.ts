@@ -40,6 +40,7 @@ export function formatSectorTime(seconds: number | null): string {
 
 const WEEKDAYS_UK = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'] as const
 const DAY_MONTH_UK = new Intl.DateTimeFormat('uk', { day: 'numeric', month: 'long', timeZone: 'UTC'}) 
+const KILOMETER_UK = new Intl.NumberFormat('uk', { style: 'unit', unit: 'kilometer', minimumFractionDigits: 3, maximumFractionDigits: 3})
 const pad = (n: number) => String(n).padStart(2, '0')
 /**
  * Session slot for the card: "пт, 01.08 · 13:30".
@@ -84,4 +85,20 @@ export function formatMeetingSlot(startIso: string, endIso: string, gmtOffset: s
 
 }
 
+export function formatCountdownTime(ms: number): string {
+    const totalSeconds = Math.floor(ms / 1000);
+    const days = Math.floor(totalSeconds / 86400)
+    const hours = Math.floor((totalSeconds%86400)/ 3600 )
+    const minutes = Math.floor((totalSeconds%3600)/60)
+    const seconds = totalSeconds%60
+    if (days <= 0 && hours <= 0) {
+        return `${pad(minutes)}:${pad(seconds)}`
+    } else if(days <= 0) {
+        return `${hours}:${pad(minutes)}:${pad(seconds)}`
+    }
+    return `${days} д ${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
+}
 
+export function formatKilometers(m: number): string {
+    return KILOMETER_UK.format(m/1000)
+}

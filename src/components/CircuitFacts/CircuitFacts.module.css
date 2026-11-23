@@ -1,0 +1,93 @@
+/* Prose column + fixed-width stat column; stacks on narrow screens */
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  gap: 40px;
+  padding: 28px 32px;
+}
+
+.description {
+  max-width: 68ch;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--text);
+}
+
+/* Stat rows separated by hairlines; the column gets its own left rule
+   so it reads as a spec sheet next to the prose */
+.stats {
+  display: flex;
+  flex-direction: column;
+  padding-left: 32px;
+  border-left: 1px solid var(--border);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+}
+
+.stat + .stat {
+  border-top: 1px solid var(--border);
+}
+
+.stat:first-child {
+  padding-top: 0;
+}
+
+.stat:last-child {
+  padding-bottom: 0;
+}
+
+.label {
+  font-family: var(--font-data);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+
+.value {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Lap record = fastest lap ever here → the timing "fastest" purple */
+.value[data-variant="record"] {
+  color: var(--time-fastest);
+}
+
+.record {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.holder {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.empty {
+  font-size: 14px;
+  color: var(--text-faint);
+}
+
+@media (max-width: 720px) {
+  .card {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 24px;
+  }
+
+  /* Stacked: the column rule becomes a top rule */
+  .stats {
+    padding-left: 0;
+    padding-top: 20px;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}

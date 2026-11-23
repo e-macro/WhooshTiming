@@ -70,6 +70,7 @@ export const makeSession = (overrides: Partial<Session> = {}): Session => ({
     session_type: 'Test',         // "Race" | "Qualifying" | "Practice"
     date_start: '2026-01-01T00:00:00+00:00',
     date_end: '2026-01-01T02:00:00+00:00',
+    gmt_offset: '00:00:00',
     circuit_short_name: 'Test',
     country_name: 'Test',
     is_cancelled: false,
