@@ -1,4 +1,5 @@
 import styles from './TrackOutline.module.css'
+import Placeholder from "../Placeholder/Placeholder"
 import { outlineCascade } from "@/lib/circuits/loadOutline"
 import { buildSVGSegments, buildTicks, normalizeTrackPoints } from "@/lib/replay/trackMap"
 
@@ -11,20 +12,10 @@ const HERO_VIEWBOX_SIZE = 500
 const VIEW_BOX_PAD = 12;
 const HERO_TICK_HALF_LEN = 9
 
-/* Same box for "loading" (Suspense fallback) and "unavailable", so the hero
-   keeps its size whichever of the three states it is in. */
-export function OutlinePlaceholder({ text }: { text: string }) {
-    return (
-        <div className={styles.placeholder}>
-            <span className={styles.placeholderText}>{text}</span>
-        </div>
-    )
-}
-
 export default async function TrackOutline({circuitKey, nowMs}: Params) {
     const outline = await outlineCascade(circuitKey, nowMs)
     if (outline === null) {
-        return <OutlinePlaceholder text="Карта траси тимчасово недоступна" />
+        return <Placeholder text="Карта траси тимчасово недоступна" />
     }
     const points = normalizeTrackPoints(outline.points, HERO_VIEWBOX_SIZE)
     const segments = buildSVGSegments(points, outline.boundaries)

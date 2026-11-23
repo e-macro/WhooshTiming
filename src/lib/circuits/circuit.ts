@@ -1,3 +1,4 @@
+
 export type CircuitInfo = {
     lapLengthM: number,
     firstGrandPrixYear: number,

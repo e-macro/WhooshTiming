@@ -50,7 +50,7 @@ was disproved by the owner's check. Apply this to your own claims too.
 - **CSS Modules** — NO Tailwind, ever. Global design tokens live in `src/app/globals.css`
 - **TanStack Query v5** — all client data fetching + caching, persisted to IndexedDB
 - **Zustand v5** — replay engine state (`src/store/replayStore.ts`)
-- **Vitest** — 82 tests; jsdom per-file via `@vitest-environment` docblock for hook tests
+- **Vitest** — 221 tests; jsdom per-file via `@vitest-environment` docblock for hook tests
 - **husky** pre-commit: `npm run lint` + `npx vitest run`
 - Package manager: npm
 
@@ -59,7 +59,8 @@ was disproved by the owner's check. Apply this to your own claims too.
 - Client components that back a route live next to `page.tsx` and are named
   `[page-name].client.tsx`. `page.tsx` stays a server component wrapper whenever possible.
 - Each component lives in its own folder: `ComponentName/ComponentName.tsx` + `.module.css`.
-- Route slug in `/races/[slug]` **is the OpenF1 `session_key`**.
+- Routes: `/events/[slug]` — `slug` **is the OpenF1 `meeting_key`**; `/events/[slug]/[session]` —
+  `session` **is the `session_key`**. Links to a session need both keys.
 - OpenF1 response types mirror the API exactly (snake_case) in `src/lib/types/openf1.ts`.
   UI view-models are separate — never leak snake_case into components.
 - `team_colour` from the API comes **without** the `#` prefix — prepend it before use.
@@ -105,12 +106,17 @@ Core idea — **the UI never knows whether data is a replay or real live**:
 
 ## Built features
 
-- `/races` — season calendar via `searchParams`, card states (past / upcoming / cancelled)
-- `/races/[slug]` — replay: controls (click/drag/keyboard seek), timing table (gaps, intervals,
-  lap times with pb/fastest, tyre compound + age, PIT, DNF), track status frame (flags/SC/VSC),
-  track map (outline + sectors + live cars), theoretical standings, fastest-lap panel
-- `/races/[slug]/telemetry` — N-driver comparison: speed / throttle / brake, shared hover
-  crosshair, sector markers, hand-rolled SVG charts (`lib/telemetry/chart.ts`)
+- `/events` — season calendar via `searchParams`, card states (past / upcoming / cancelled),
+  live countdown badge on the nearest weekend
+- `/events/[slug]` — weekend page: hero with the circuit outline (streamed in `<Suspense>`),
+  session cards with countdowns, circuit facts (static directory `lib/circuits/circuit.ts`),
+  previous winners from the API (races **before** this weekend only — never spoil the replay)
+- `/events/[slug]/[session]` — replay: controls (click/drag/keyboard seek), timing table (gaps,
+  intervals, lap times with pb/fastest, tyre compound + age, PIT, DNF), track status frame
+  (flags/SC/VSC), track map (outline + sectors + live cars), theoretical standings, fastest-lap
+  panel; practice / qualifying get their own table, segment clocks and best-sectors panel
+- `/events/[slug]/[session]/telemetry` — N-driver comparison: speed / throttle / brake, shared
+  hover crosshair, sector markers, hand-rolled SVG charts (`lib/telemetry/chart.ts`)
 - `/standings` — full season standings, drivers + constructors
 - Metadata on every route (`generateMetadata`) + `not-found.tsx`, shared OG image
 
@@ -131,7 +137,7 @@ Core idea — **the UI never knows whether data is a replay or real live**:
 - **Metadata is UI copy → Ukrainian** (the page declares `lang="uk"`). Names coming from the API
   stay English — they are proper nouns, same rule as broadcast jargon.
 - Verify metadata by looking at the output, never by reading the source:
-  `curl -s localhost:3000/races/9636 | grep -o '<meta property="og:[^>]*>'`.
+  `curl -s localhost:3000/events/1249/9636 | grep -o '<meta property="og:[^>]*>'`.
 - Known: `notFound()` returns HTTP **200** with the correct 404 body (Next 16.2.12, dev and prod
   alike; a page whose only statement is `notFound()` behaves the same — not our code).
 

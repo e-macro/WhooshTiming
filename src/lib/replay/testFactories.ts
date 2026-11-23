@@ -1,4 +1,4 @@
-import type { Lap, Location, Position, RaceControl, Session } from "../types/openf1";
+import type { Driver, Lap, Location, Position, RaceControl, Session, SessionResult } from "../types/openf1";
 import type { CompletedLap } from "./timeIndex";
 
 export const START = Date.parse("2026-01-01T00:00:00+00:00");
@@ -75,5 +75,33 @@ export const makeSession = (overrides: Partial<Session> = {}): Session => ({
     country_name: 'Test',
     is_cancelled: false,
     year: 2026,
+    ...overrides
+})
+
+export const makeDriver = (overrides: Partial<Driver> = {}): Driver => ({
+    driver_number: 1,
+    session_key: 1,
+    broadcast_name: 'T TEST',
+    name_acronym: 'TST',
+    full_name: 'Test DRIVER',
+    team_name: 'Test Team',
+    team_colour: '000000',     // API sends it without '#'
+    headshot_url: null,
+    country_code: 'TST',
+    ...overrides
+})
+
+export const makeSessionResult = (overrides: Partial<SessionResult> = {}): SessionResult => ({
+    position: 1,
+    driver_number: 1,
+    number_of_laps: 56,
+    points: 25,
+    dnf: false,
+    dns: false,
+    dsq: false,
+    duration: 5640.161,
+    gap_to_leader: 0,
+    meeting_key: 1,
+    session_key: 1,
     ...overrides
 })

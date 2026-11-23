@@ -7,6 +7,7 @@ import {
   type Stint,
   type Location,
   type CarData,
+  type SessionResult,
 } from "@/lib/types/openf1";
 
 const BASE = "https://api.openf1.org/v1";
@@ -48,6 +49,7 @@ export const openf1 = {
   }),
   raceSessions: (year: number, opts?: CacheOpts) => get<Session>("sessions", { year, session_name: "Race" }, opts),
   sessionsByYear: (year: number) => get<Session>('sessions', { year }),
+  sessionResult: (sessionKey: number) => get<SessionResult>('session_result', { session_key: sessionKey}),
   drivers: (sessionKey: number) => get<Driver>("drivers", { session_key: sessionKey }),
   positions: (sessionKey: number) => get<Position>("position", { session_key: sessionKey }),
   intervals: (sessionKey: number) => get<Interval>("intervals", { session_key: sessionKey }),

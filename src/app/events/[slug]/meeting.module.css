@@ -60,6 +60,12 @@
   color: var(--text-dim);
 }
 
+/* Reserves room for the loading / empty placeholder; a real list grows past it */
+.winners {
+  min-height: 96px;
+  display: grid;
+}
+
 .sessions {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

@@ -150,3 +150,17 @@ export interface CarData {
   speed: number // in km/h
   throttle: number
 }
+
+export interface SessionResult {
+  dnf: boolean,
+  dns: boolean,
+  dsq: boolean,
+  driver_number: number,
+  duration: number | null, // in seconds
+  gap_to_leader: number | string | null, // can be in +N LAP(S) if driver was lapped
+  number_of_laps: number,
+  meeting_key: number,
+  position: number | null,
+  points: number
+  session_key: number
+}

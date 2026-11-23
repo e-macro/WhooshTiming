@@ -1,0 +1,81 @@
+/* A compact results sheet: rows separated by hairlines inside one card */
+.list {
+  list-style: none;
+  padding: 8px 0;
+}
+
+/* Hairline between races. It sits on the <li>s, which are the real siblings —
+   the links inside them never are, so a .row + .row rule would match nothing. */
+.item + .item {
+  border-top: 1px solid var(--border);
+}
+
+/* The whole row is the link: stripe | year | driver | team, team hugging the right edge */
+.row {
+  display: grid;
+  grid-template-columns: 4px 56px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  padding: 12px 24px;
+  transition: background 0.15s;
+}
+
+.row:hover {
+  background: var(--surface-raised);
+}
+
+.row:hover .driver {
+  color: var(--accent-hover);
+}
+
+/* Team colour as a slim broadcast-style bar, same idea as the telemetry chips */
+.row::before {
+  content: "";
+  height: 18px;
+  border-radius: 2px;
+  background: var(--team-color, var(--text-faint));
+}
+
+.year {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.driver {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team {
+  font-size: 13px;
+  color: var(--text-dim);
+  text-align: right;
+}
+
+/* Narrow: the team drops under the driver instead of squeezing the name */
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: 4px 48px minmax(0, 1fr);
+    grid-template-areas:
+      "bar year driver"
+      "bar year team";
+    row-gap: 2px;
+    padding: 12px 16px;
+  }
+
+  .row::before {
+    grid-area: bar;
+    height: 100%;
+  }
+
+  .year { grid-area: year; }
+  .driver { grid-area: driver; }
+
+  .team {
+    grid-area: team;
+    text-align: left;
+  }
+}

@@ -1,5 +1,7 @@
 import SessionCard from "@/components/SessionCard/SessionCard";
-import TrackOutline, { OutlinePlaceholder } from "@/components/TrackOutline/TrackOutline";
+import TrackOutline from "@/components/TrackOutline/TrackOutline";
+import Placeholder from "@/components/Placeholder/Placeholder";
+import CircuitWinners from "@/components/CircuitWinners/CircuitWinners";
 import { openf1 } from "@/lib/api/openf1";
 import CircuitFacts from "@/components/CircuitFacts/CircuitFacts";
 import { formatMeetingSlot } from "@/lib/format";
@@ -31,7 +33,6 @@ export default async function MeetingPage({ params }: Props) {
     const sessionList = buildSessionList(slug, sessions, nowMs)
     const nextSlug = sessionList.find(r => r.status === 'upcoming')?.sessionKey
     const circuitInfo = getCircuitInfo(meeting[0].circuit_key)
-    
     return (
         <section className={styles.page}>
             <header className={`card ${styles.hero}`}>
@@ -43,7 +44,7 @@ export default async function MeetingPage({ params }: Props) {
                     </time>
                 </div>
                 <div className={styles.outline}>
-                    <Suspense fallback={<OutlinePlaceholder text="Завантажується контур…" />}>
+                    <Suspense fallback={<Placeholder text="Завантажується контур…" />}>
                         <TrackOutline circuitKey={meeting[0].circuit_key} nowMs={nowMs}/>
                     </Suspense>
                 </div>
@@ -60,6 +61,15 @@ export default async function MeetingPage({ params }: Props) {
                     <CircuitFacts info={circuitInfo} />
                 </>
             )}
+            <h2 className={styles.sectionTitle}>Попередні переможці (до цього Гран-Прі)</h2>
+            <div className={styles.winners}>
+                <Suspense fallback={<Placeholder text="Завантажуються переможці…" />}>
+                    <CircuitWinners
+                        circuitKey={meeting[0].circuit_key}
+                        meetingStartMs={new Date(meeting[0].date_start).getTime()}
+                    />
+                </Suspense>
+            </div>
         </section>
     )
 }
