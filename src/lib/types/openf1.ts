@@ -4,6 +4,8 @@
  * can be typed without mapping. Create view-models separately.
  */
 
+import type { SessionType } from "./session";
+
 export interface Meeting {
   meeting_key: number;
   meeting_name: string;
@@ -24,7 +26,7 @@ export interface Session {
   session_key: number;
   meeting_key: number;
   session_name: string;          // "Race" | "Qualifying" | "Sprint" | ...
-  session_type: string;          // "Race" | "Qualifying" | "Practice"
+  session_type: SessionType;          // "Race" | "Qualifying" | "Practice"
   date_start: string;
   date_end: string;
   gmt_offset: string;

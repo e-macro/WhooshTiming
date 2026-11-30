@@ -197,6 +197,12 @@ done** (2026-09-28): the format can change silently, and a deleted lap only dist
 it was the driver's best at that cursor moment. Revisit only if a visibly wrong classification
 shows up.
 
+**How often a deleted lap is a driver's best** (checked 2026-11-30, Austin 2025 qualifying,
+session 9884): **2 of 20** drivers — #18 STR 1:33.878 (official best 1:34.540) and #23 ALB 1:33.670
+(official 1:34.690), both `TIME … DELETED` in `race_control`. So any "fastest lap per driver"
+feature (telemetry, phase 5) picks a deleted lap for ~10% of a qualifying grid. Cross-check:
+`min(lap_duration)` per driver vs `min(session_result.duration[])`.
+
 ## Session types: three values, five kinds of session
 
 `session_type` only ever takes `Practice` / `Qualifying` / `Race`. A sprint weekend maps

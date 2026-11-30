@@ -67,7 +67,7 @@ export const makeSession = (overrides: Partial<Session> = {}): Session => ({
     session_key: 1,
     meeting_key: 1,
     session_name: 'Test',          // "Race" | "Qualifying" | "Sprint" | ...
-    session_type: 'Test',         // "Race" | "Qualifying" | "Practice"
+    session_type: 'Practice',
     date_start: '2026-01-01T00:00:00+00:00',
     date_end: '2026-01-01T02:00:00+00:00',
     gmt_offset: '00:00:00',

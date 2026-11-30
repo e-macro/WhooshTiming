@@ -3,7 +3,6 @@
 import { openf1 } from "@/lib/api/openf1"
 import QueryStateCard, { queryStateOf } from "@/components/QueryState/QueryState"
 import type { CompletedLap } from "@/lib/replay/timeIndex"
-import { findFastestLap } from "@/lib/replay/trackMap"
 import { useQueries, useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { toFractionSeries } from "@/lib/telemetry/chart"
@@ -12,6 +11,8 @@ import styles from './telemetry.module.css'
 import type { CarData, Driver } from "@/lib/types/openf1"
 import { formatLapTime } from "@/lib/format"
 import { lapFractionAt, toDistance, toLapFraction } from "@/lib/telemetry/distance"
+import { defaultModeChoice, fastestLapNumber, selectLaps, type ModeChoice } from "@/lib/telemetry/lapSelection"
+import type { SessionType } from "@/lib/types/session"
 
 type TelemetryEntry = {
     driver: Driver
@@ -30,14 +31,15 @@ type Axis = {
 type ModeType = 'time' | 'distance'
 
 type Props = {
-    sessionKey: string
+    sessionKey: string,
+    sessionType: SessionType
 }
 
-export default function TelemetryClient({ sessionKey }: Props) {
+export default function TelemetryClient({ sessionKey, sessionType }: Props) {
     const [driverNumbers, setDriverNumbers] = useState<number[] | null>(null)
-    const [lapNumber, setLapNumber] = useState<number | null>(null)
+    const [choice, setChoice] = useState<ModeChoice | null>(null)
     const [hoverT, setHoverT] = useState<number | null>(null)
-    const [mode, setMode] = useState<ModeType>('distance')
+    const [axisMode, setAxisMode] = useState<ModeType>('distance')
     const drivers = useQuery({
         queryKey: ['drivers', sessionKey],
         queryFn: () => openf1.drivers(Number(sessionKey))
@@ -58,6 +60,7 @@ export default function TelemetryClient({ sessionKey }: Props) {
         } 
         setDriverNumbers(selected ? activeDrivers.filter(n => n !== d) : [...activeDrivers, d])
     }
+
     const lapNumbers = new Set<number>()
     for (const lap of laps.data ?? []) {
         if (lap.lap_duration === null) {
@@ -66,9 +69,23 @@ export default function TelemetryClient({ sessionKey }: Props) {
         lapNumbers.add(lap.lap_number)
     }
     const sortedLapNumbers = Array.from(lapNumbers).sort((a, b) => a - b)
-    const driverLaps = (laps.data ?? []).filter((l): l is CompletedLap => l.driver_number === activeDrivers[0] && l.lap_duration !== null && l.date_start !== null)
-    const activeLap = lapNumber ?? findFastestLap(driverLaps)?.lap_number
-    const lapByDriver = new Map((laps.data ?? []).filter((l): l is CompletedLap => l.lap_number === activeLap && l.lap_duration !== null && l.date_start !== null).map(i => [i.driver_number, i]))
+    const activeChoice = choice ?? defaultModeChoice(sessionType, laps.data ?? [], activeDrivers[0])
+    const activeLapNumber = activeChoice.mode === 'lapNumber' ? activeChoice.number : null
+    const lapByDriver = selectLaps(laps.data ?? [], activeChoice)
+    function handleLapMode(): void {
+        if(activeChoice.mode === 'lapNumber') {
+            return
+        }
+        if(activeDrivers[0] === undefined) {
+            return
+        }
+        const lapNumber = fastestLapNumber(laps.data ?? [], activeDrivers[0])
+        if(lapNumber === null) {
+                return
+        }
+        setChoice({mode: 'lapNumber', number: lapNumber})
+        setHoverT(null)
+    }
     const entries: TelemetryEntry[] = []
     const seen = new Set<string>()
     for (const num of activeDrivers) {
@@ -112,7 +129,7 @@ export default function TelemetryClient({ sessionKey }: Props) {
             fractions: toLapFraction(toDistance(records))
         }})
     const firstTimes = (results[0].data ?? []).map(r => ({t : Date.parse(r.date) - Date.parse(entries[0].lap.date_start ?? 0)}))
-    const axis: Axis = mode === 'distance'
+    const axis: Axis = axisMode === 'distance'
         ? {
             xMax: 1,
             x: (i: number) => perDriver[i]?.fractions,
@@ -154,39 +171,58 @@ export default function TelemetryClient({ sessionKey }: Props) {
             <div>
                 <p className={styles.eyebrow}>Телеметрія</p>
                 <h1 className={styles.title}>
-                    LAP {activeLap} -
+                    {activeChoice.mode === 'lapNumber' && `LAP ${activeChoice.number} - `}
                     {entries.map((e, i) => (
                         <span
                         key={e.driver.driver_number}
-                        > {i > 0 && " vs "}{e.driver.name_acronym} #{e.driver.driver_number} {formatLapTime(e.lap.lap_duration)}</span>
+                        > {i > 0 && " vs "}{activeChoice.mode === 'fastest' && `LAP ${e.lap.lap_number} - `}{e.driver.name_acronym} #{e.driver.driver_number} {formatLapTime(e.lap.lap_duration)}</span>
                     ))}
                 </h1>
             </div>
             <div className={styles.controls}>
-                <div className={styles.axisToggle} role="group" aria-label="Вісь графіка">
+                <div className={styles.toggle} role="group" aria-label="Вісь графіка">
                     <button
                         type="button"
-                        className={styles.axisButton}
-                        onClick={() => {setMode('distance'); setHoverT(null)}}
-                        aria-pressed={mode === 'distance'}
+                        className={styles.toggleButton}
+                        onClick={() => {setAxisMode('distance'); setHoverT(null)}}
+                        aria-pressed={axisMode === 'distance'}
                     >DISTANCE</button>
                     <button
                         type="button"
-                        className={styles.axisButton}
-                        onClick={() => {setMode('time'); setHoverT(null)}}
-                        aria-pressed={mode === 'time'}
+                        className={styles.toggleButton}
+                        onClick={() => {setAxisMode('time'); setHoverT(null)}}
+                        aria-pressed={axisMode === 'time'}
                     >TIME</button>
                 </div>
-                <select value={activeLap ?? ''} onChange={(e) => {
-                            setLapNumber(Number(e.target.value))
+                <div className={styles.toggle} role="group" aria-label="Які кола порівнювати">
+                    <button
+                        type="button"
+                        className={styles.toggleButton}
+                        onClick={() => handleLapMode()}
+                        aria-pressed={activeChoice.mode === 'lapNumber'}
+                    >LAP</button>
+                    <button
+                        type="button"
+                        className={styles.toggleButton}
+                        onClick={() => {
+                            setChoice({mode: 'fastest'})
+                            setHoverT(null)
+                    }}
+                        aria-pressed={activeChoice.mode === 'fastest'}
+                    >FASTEST</button>
+                </div>
+                {activeChoice.mode === 'lapNumber' && <select value={activeLapNumber ?? ''} onChange={(e) => {
+                            setChoice({mode: 'lapNumber', number: Number(e.target.value)})
                             }}
                             className={styles.select}
-                        >{sortedLapNumbers.map((l) => (
+                            aria-label="Номер кола"
+                        >
+                        {sortedLapNumbers.map((l) => (
                             <option value={l} key={l}>
                                 LAP {l}
                             </option>
                         ))}
-                </select>
+                </select>}
             </div>
                 <div className={styles.chips}>
                     {drivers.data!.map(d => {

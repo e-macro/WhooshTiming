@@ -51,9 +51,10 @@
   border-color: var(--text-faint);
 }
 
-/* Row holding the axis toggle and the lap select. */
+/* Row holding the axis toggle, the lap-mode toggle and the lap select. */
 .controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
@@ -61,7 +62,7 @@
 /* Segmented control: both options stay visible so the active one reads as
    "current", not as "the action". State lives on aria-pressed, so the
    accessible name and the visual state cannot drift apart. */
-.axisToggle {
+.toggle {
   display: inline-flex;
   padding: 2px;
   border: 1px solid var(--border);
@@ -69,7 +70,7 @@
   background: var(--surface);
 }
 
-.axisButton {
+.toggleButton {
   font-family: var(--font-data);
   font-size: 11px;
   font-weight: 700;
@@ -83,11 +84,11 @@
   transition: color 0.15s, background 0.15s;
 }
 
-.axisButton:hover:not([aria-pressed="true"]) {
+.toggleButton:hover:not([aria-pressed="true"]) {
   color: var(--text-dim);
 }
 
-.axisButton[aria-pressed="true"] {
+.toggleButton[aria-pressed="true"] {
   background: var(--surface-raised);
   color: var(--text);
   cursor: default;
