@@ -24,7 +24,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function TelemetryPage({ params }: Props) {
     const { session } = await params;
     const sessionInfo = await openf1.session(Number(session))
+    const sessionStartMs = new Date(sessionInfo[0].date_start).getTime()
+    const sessionName = sessionInfo[0].session_name
     return (
-        <TelemetryClient sessionKey={session} sessionType={sessionInfo[0].session_type}/>
+        <TelemetryClient sessionKey={session} sessionStartMs={sessionStartMs} sessionName={sessionName} sessionType={sessionInfo[0].session_type}/>
     )
 }

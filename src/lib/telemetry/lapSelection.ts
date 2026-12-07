@@ -1,5 +1,6 @@
 
-import { isCompletedLap, type CompletedLap } from "../replay/timeIndex";
+import type { SegmentMilestone } from "../replay/qualifying";
+import { isCompletedLap, searchLatest, type CompletedLap } from "../replay/timeIndex";
 import { findFastestLap } from "../replay/trackMap";
 import type { Lap } from "../types/openf1";
 import type { SessionType } from "../types/session";
@@ -52,4 +53,16 @@ export function defaultModeChoice(sessionType: SessionType, laps: Lap[], firstAc
         return {mode: 'fastest'}
     }
     return {mode: 'lapNumber', number: lapNumber}
+}
+
+export function pickSegmentLaps(laps: Lap[], milestones: SegmentMilestone[], sessionStartMs: number, segmentNumber: SegmentMilestone['segment']): CompletedLap[] {
+    const completedLaps = laps.filter(isCompletedLap)
+    return completedLaps.filter(l => {
+        const lapStartMs = new Date(l.date_start).getTime() - sessionStartMs
+        const milestone = searchLatest(milestones, lapStartMs)
+        if(milestone === null) {
+            return false
+        }
+        return milestone.segment === segmentNumber
+    })
 }

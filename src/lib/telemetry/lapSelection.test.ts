@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { makeLap } from "../replay/testFactories"
+import type { SegmentMilestone } from "../replay/qualifying"
 import type { CompletedLap } from "../replay/timeIndex"
 import type { Lap } from "../types/openf1"
-import { defaultModeChoice, fastestLapNumber, selectLaps, type ModeChoice } from "./lapSelection"
+import { defaultModeChoice, fastestLapNumber, pickSegmentLaps, selectLaps, type ModeChoice } from "./lapSelection"
 
 const lap = (driver_number: number, lap_number: number, lap_duration: number | null, overrides: Partial<Lap> = {}) =>
     makeLap({ driver_number, lap_number, lap_duration, date_start: '2025-10-19T19:00:00+00:00', ...overrides })
@@ -81,5 +82,62 @@ describe('defaultModeChoice', () => {
         expect(defaultModeChoice('Race', LAPS, undefined)).toEqual({ mode: 'fastest' })
         expect(defaultModeChoice('Race', [], 1)).toEqual({ mode: 'fastest' })
         expect(defaultModeChoice('Race', [lap(7, 1, null)], 7)).toEqual({ mode: 'fastest' })
+    })
+})
+
+describe('pickSegmentLaps', () => {
+    // Austin 2025 qualifying (9884): starts 21:00Z; Q2 begins 36 min in, Q3 at 59 min —
+    // the boundaries buildQualiSegments produces, relative to the session start.
+    const START_MS = Date.parse('2025-10-18T21:00:00Z')
+    const MIN = 60_000
+    const AUSTIN_Q: SegmentMilestone[] = [
+        { t: 0, segment: 1 },
+        { t: 36 * MIN, segment: 2 },
+        { t: 59 * MIN, segment: 3 },
+    ]
+    const at = (minutes: number) => new Date(START_MS + minutes * MIN).toISOString()
+    const qLap = (lap_number: number, minutes: number, overrides: Partial<Lap> = {}) =>
+        lap(1, lap_number, 94, { date_start: at(minutes), ...overrides })
+
+    const numbers = (laps: CompletedLap[]) => laps.map(l => l.lap_number)
+
+    it('places laps by their absolute start, measured from the session start', () => {
+        // Comparing the absolute ISO time with the relative boundaries would put every lap "after Q3"
+        const laps = [qLap(2, 5), qLap(9, 40), qLap(15, 62)]
+        expect(numbers(pickSegmentLaps(laps, AUSTIN_Q, START_MS, 1))).toEqual([2])
+        expect(numbers(pickSegmentLaps(laps, AUSTIN_Q, START_MS, 2))).toEqual([9])
+        expect(numbers(pickSegmentLaps(laps, AUSTIN_Q, START_MS, 3))).toEqual([15])
+    })
+
+    it('keeps a lap in the segment where it started, even if it ends after the boundary', () => {
+        // Starts 30 s before Q2 opens — still a Q1 lap
+        const lastQ1 = qLap(7, 35.5)
+        expect(numbers(pickSegmentLaps([lastQ1], AUSTIN_Q, START_MS, 1))).toEqual([7])
+        expect(pickSegmentLaps([lastQ1], AUSTIN_Q, START_MS, 2)).toEqual([])
+    })
+
+    it('puts a lap starting exactly on a boundary into the new segment', () => {
+        expect(numbers(pickSegmentLaps([qLap(10, 36)], AUSTIN_Q, START_MS, 2))).toEqual([10])
+    })
+
+    it('drops laps that started before the session', () => {
+        expect(pickSegmentLaps([qLap(1, -2)], AUSTIN_Q, START_MS, 1)).toEqual([])
+    })
+
+    it('drops laps with no time or no start', () => {
+        const laps = [qLap(3, 10, { lap_duration: null }), qLap(4, 10, { date_start: null })]
+        expect(pickSegmentLaps(laps, AUSTIN_Q, START_MS, 1)).toEqual([])
+    })
+
+    it('is empty for a segment nobody reached', () => {
+        // Session stopped before Q3: only two boundaries exist
+        expect(pickSegmentLaps([qLap(9, 40)], AUSTIN_Q.slice(0, 2), START_MS, 3)).toEqual([])
+    })
+
+    it('does not change the boundaries it searches', () => {
+        // Shared with every render and the segment toggle — a stray assignment would corrupt them
+        const milestones = AUSTIN_Q.map(m => ({ ...m }))
+        pickSegmentLaps([qLap(2, 5), qLap(9, 40), qLap(15, 62)], milestones, START_MS, 3)
+        expect(milestones).toEqual(AUSTIN_Q)
     })
 })

@@ -11,8 +11,9 @@ import styles from './telemetry.module.css'
 import type { CarData, Driver } from "@/lib/types/openf1"
 import { formatLapTime } from "@/lib/format"
 import { lapFractionAt, toDistance, toLapFraction } from "@/lib/telemetry/distance"
-import { defaultModeChoice, fastestLapNumber, selectLaps, type ModeChoice } from "@/lib/telemetry/lapSelection"
+import { defaultModeChoice, fastestLapNumber, pickSegmentLaps, selectLaps, type ModeChoice } from "@/lib/telemetry/lapSelection"
 import type { SessionType } from "@/lib/types/session"
+import { buildQualiSegments, type SegmentMilestone } from "@/lib/replay/qualifying"
 
 type TelemetryEntry = {
     driver: Driver
@@ -32,13 +33,16 @@ type ModeType = 'time' | 'distance'
 
 type Props = {
     sessionKey: string,
+    sessionStartMs: number,
+    sessionName: string,
     sessionType: SessionType
 }
 
-export default function TelemetryClient({ sessionKey, sessionType }: Props) {
+export default function TelemetryClient({ sessionKey, sessionStartMs, sessionName, sessionType }: Props) {
     const [driverNumbers, setDriverNumbers] = useState<number[] | null>(null)
     const [choice, setChoice] = useState<ModeChoice | null>(null)
     const [hoverT, setHoverT] = useState<number | null>(null)
+    const [segment, setSegment] = useState<SegmentMilestone['segment'] | null>(null)
     const [axisMode, setAxisMode] = useState<ModeType>('distance')
     const drivers = useQuery({
         queryKey: ['drivers', sessionKey],
@@ -48,8 +52,20 @@ export default function TelemetryClient({ sessionKey, sessionType }: Props) {
         queryKey: ['laps', sessionKey],
         queryFn: () => openf1.laps(Number(sessionKey)),
     })
+    const raceControl = useQuery({
+            queryKey: ['raceControl', sessionKey],
+            queryFn: () => openf1.raceControl(Number(sessionKey)),
+            enabled: sessionType === 'Qualifying'
+        }
+    )
+    const milestones = buildQualiSegments(raceControl.data ?? [], sessionStartMs)
+    const defaultSegment = milestones.at(-1)?.segment ?? 1
+    const activeSegment = segment ?? defaultSegment
+    const selectableLaps = sessionType === 'Qualifying' 
+    ? pickSegmentLaps(laps.data ?? [], milestones, sessionStartMs, activeSegment)
+    : laps.data ?? []
     const numbersWithLaps = new Set(
-        (laps.data ?? []).filter(l => l.lap_duration !== null).map(l => l.driver_number)
+        (selectableLaps).filter(l => l.lap_duration !== null).map(l => l.driver_number)
     )
     const driversWithLaps = (drivers.data ?? []).filter(d => numbersWithLaps.has(d.driver_number))
     const activeDrivers = driverNumbers ?? (driversWithLaps[0] ? [driversWithLaps[0].driver_number] : [])
@@ -60,18 +76,17 @@ export default function TelemetryClient({ sessionKey, sessionType }: Props) {
         } 
         setDriverNumbers(selected ? activeDrivers.filter(n => n !== d) : [...activeDrivers, d])
     }
-
     const lapNumbers = new Set<number>()
-    for (const lap of laps.data ?? []) {
+    for (const lap of selectableLaps) {
         if (lap.lap_duration === null) {
             continue
         }
         lapNumbers.add(lap.lap_number)
     }
     const sortedLapNumbers = Array.from(lapNumbers).sort((a, b) => a - b)
-    const activeChoice = choice ?? defaultModeChoice(sessionType, laps.data ?? [], activeDrivers[0])
+    const activeChoice = choice ?? defaultModeChoice(sessionType, selectableLaps, activeDrivers[0])
     const activeLapNumber = activeChoice.mode === 'lapNumber' ? activeChoice.number : null
-    const lapByDriver = selectLaps(laps.data ?? [], activeChoice)
+    const lapByDriver = selectLaps(selectableLaps, activeChoice)
     function handleLapMode(): void {
         if(activeChoice.mode === 'lapNumber') {
             return
@@ -79,11 +94,16 @@ export default function TelemetryClient({ sessionKey, sessionType }: Props) {
         if(activeDrivers[0] === undefined) {
             return
         }
-        const lapNumber = fastestLapNumber(laps.data ?? [], activeDrivers[0])
+        const lapNumber = fastestLapNumber(selectableLaps, activeDrivers[0])
         if(lapNumber === null) {
                 return
         }
         setChoice({mode: 'lapNumber', number: lapNumber})
+        setHoverT(null)
+    }
+    function handleSegmentChange(segment: SegmentMilestone['segment']): void {
+        setSegment(segment)
+        setChoice(null)
         setHoverT(null)
     }
     const entries: TelemetryEntry[] = []
@@ -128,7 +148,7 @@ export default function TelemetryClient({ sessionKey, sessionType }: Props) {
             times: records.map(r => (Date.parse(r.date) - lapStartMs)) ,
             fractions: toLapFraction(toDistance(records))
         }})
-    const firstTimes = (results[0].data ?? []).map(r => ({t : Date.parse(r.date) - Date.parse(entries[0].lap.date_start ?? 0)}))
+    const firstTimes = (results[0]?.data ?? []).map(r => ({t : Date.parse(r.date) - Date.parse(entries[0].lap.date_start ?? 0)}))
     const axis: Axis = axisMode === 'distance'
         ? {
             xMax: 1,
@@ -159,7 +179,7 @@ export default function TelemetryClient({ sessionKey, sessionType }: Props) {
         .reduce((acc, p) => Math.max(acc, p.value), 0)
     const yMaxSpeed = Math.ceil(maxSpeed / 50) * 50
     
-    const state = queryStateOf([drivers, laps])
+    const state = sessionType === 'Qualifying' ? queryStateOf([drivers, laps, raceControl]) : queryStateOf([drivers, laps])
     if (state.isPending) {
         return <QueryStateCard variant="loading" text={state.loadingText} />
     }
@@ -207,11 +227,25 @@ export default function TelemetryClient({ sessionKey, sessionType }: Props) {
                         onClick={() => {
                             setChoice({mode: 'fastest'})
                             setHoverT(null)
-                    }}
+                        }}
                         aria-pressed={activeChoice.mode === 'fastest'}
                     >FASTEST</button>
                 </div>
-                {activeChoice.mode === 'lapNumber' && <select value={activeLapNumber ?? ''} onChange={(e) => {
+                {/* One button per segment that actually ran — a session stopped before Q3 has no Q3 */}
+                {sessionType === 'Qualifying' && (
+                    <div className={styles.toggle} role="group" aria-label="Сегмент кваліфікації">
+                        {milestones.map(m => (
+                            <button
+                                key={m.segment}
+                                type="button"
+                                className={styles.toggleButton}
+                                onClick={() => handleSegmentChange(m.segment)}
+                                aria-pressed={activeSegment === m.segment}
+                            >{sessionName === 'Sprint Qualifying' ? `SQ${m.segment}` : `Q${m.segment}`}</button>
+                        ))}
+                    </div>
+                )}
+                    {activeChoice.mode === 'lapNumber' && <select value={activeLapNumber ?? ''} onChange={(e) => {
                             setChoice({mode: 'lapNumber', number: Number(e.target.value)})
                             }}
                             className={styles.select}
