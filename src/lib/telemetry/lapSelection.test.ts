@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest"
-import { makeLap } from "../replay/testFactories"
+import { describe, expect, expectTypeOf, it } from "vitest"
+import { makeCompletedLap, makeLap, makeStint } from "../replay/testFactories"
+import { buildStintIndex } from "../replay/stints"
 import type { SegmentMilestone } from "../replay/qualifying"
 import type { CompletedLap } from "../replay/timeIndex"
 import type { Lap } from "../types/openf1"
-import { defaultModeChoice, fastestLapNumber, pickSegmentLaps, selectLaps, type ModeChoice } from "./lapSelection"
+import { defaultModeChoice, fastestLapNumber, lapTimesOf, pickCompoundLaps, pickSegmentLaps, selectLaps, type ModeChoice } from "./lapSelection"
 
 const lap = (driver_number: number, lap_number: number, lap_duration: number | null, overrides: Partial<Lap> = {}) =>
     makeLap({ driver_number, lap_number, lap_duration, date_start: '2025-10-19T19:00:00+00:00', ...overrides })
@@ -139,5 +140,79 @@ describe('pickSegmentLaps', () => {
         const milestones = AUSTIN_Q.map(m => ({ ...m }))
         pickSegmentLaps([qLap(2, 5), qLap(9, 40), qLap(15, 62)], milestones, START_MS, 3)
         expect(milestones).toEqual(AUSTIN_Q)
+    })
+})
+
+// Real stints from Monza 2025 FP2 (session_key 9906): NOR and LEC run three compounds between
+// them, ANT only managed four laps on HARD.
+const MONZA_FP2_STINTS = buildStintIndex([
+    makeStint({ driver_number: 4, stint_number: 1, compound: 'MEDIUM', lap_start: 1, lap_end: 5 }),
+    makeStint({ driver_number: 4, stint_number: 2, compound: 'MEDIUM', lap_start: 6, lap_end: 7 }),
+    makeStint({ driver_number: 4, stint_number: 3, compound: 'SOFT', lap_start: 8, lap_end: 11 }),
+    makeStint({ driver_number: 4, stint_number: 4, compound: 'SOFT', lap_start: 12, lap_end: 14 }),
+    makeStint({ driver_number: 4, stint_number: 5, compound: 'MEDIUM', lap_start: 15, lap_end: 28 }),
+    makeStint({ driver_number: 16, stint_number: 1, compound: 'HARD', lap_start: 1, lap_end: 5 }),
+    makeStint({ driver_number: 16, stint_number: 2, compound: 'HARD', lap_start: 6, lap_end: 10 }),
+    makeStint({ driver_number: 16, stint_number: 3, compound: 'SOFT', lap_start: 11, lap_end: 13 }),
+    makeStint({ driver_number: 12, stint_number: 1, compound: 'HARD', lap_start: 1, lap_end: 4 }),
+])
+
+const MONZA_FP2_LAPS = [
+    lap(4, 4, 81.012),
+    lap(4, 7, 82.4),
+    lap(4, 8, 85.1),
+    lap(4, 10, 79.878),
+    lap(4, 20, 83.6),
+    lap(16, 9, 80.937),
+    lap(16, 12, 80.3),
+    lap(12, 2, 81.367),
+]
+
+const lapIds = (laps: { driver_number: number, lap_number: number }[]) =>
+    laps.map(l => `${l.driver_number}/${l.lap_number}`)
+
+describe('pickCompoundLaps', () => {
+    it('keeps every lap on the compound, across all of its stints', () => {
+        expect(lapIds(pickCompoundLaps(MONZA_FP2_LAPS, MONZA_FP2_STINTS, 'MEDIUM')))
+            .toEqual(['4/4', '4/7', '4/20'])
+    })
+    it('puts the last lap of a stint and the first lap of the next on their own tyres', () => {
+        expect(lapIds(pickCompoundLaps(MONZA_FP2_LAPS, MONZA_FP2_STINTS, 'SOFT')))
+            .toEqual(['4/8', '4/10', '16/12'])
+    })
+    it('gives a driver no laps on a compound they never ran', () => {
+        const hard = lapIds(pickCompoundLaps(MONZA_FP2_LAPS, MONZA_FP2_STINTS, 'HARD'))
+        expect(hard).toEqual(['16/9', '12/2'])
+        expect(hard.some(id => id.startsWith('4/'))).toBe(false)
+    })
+    it('drops laps that no stint covers', () => {
+        const laps = [lap(16, 40, 81.0), lap(99, 3, 80.0)]
+        for (const compound of ['SOFT', 'MEDIUM', 'HARD'] as const) {
+            expect(pickCompoundLaps(laps, MONZA_FP2_STINTS, compound)).toEqual([])
+        }
+    })
+    it('returns the same kind of laps it was given', () => {
+        const completed = [makeCompletedLap({ driver_number: 4, lap_number: 10, lap_duration: 79.878 })]
+        const result = pickCompoundLaps(completed, MONZA_FP2_STINTS, 'SOFT')
+        expectTypeOf(result).toEqualTypeOf<CompletedLap[]>()
+        expect(result).toEqual(completed)
+    })
+    it('does not mutate the input laps', () => {
+        const laps = [...MONZA_FP2_LAPS]
+        pickCompoundLaps(laps, MONZA_FP2_STINTS, 'SOFT')
+        expect(laps).toEqual(MONZA_FP2_LAPS)
+    })
+})
+
+describe('lapTimesOf', () => {
+    it("maps lap number to the driver's own lap time (NOR, Monza 2025 FP2)", () => {
+        expect(lapTimesOf(MONZA_FP2_LAPS, 4)).toEqual(new Map([[4, 81.012], [7, 82.4], [8, 85.1], [10, 79.878], [20, 83.6]]))
+    })
+    it('leaves out laps without a time', () => {
+        const laps = [lap(4, 1, null), lap(4, 2, 81.5)]
+        expect([...lapTimesOf(laps, 4).keys()]).toEqual([2])
+    })
+    it('gives nothing when no driver is selected yet', () => {
+        expect(lapTimesOf(MONZA_FP2_LAPS, undefined).size).toBe(0)
     })
 })

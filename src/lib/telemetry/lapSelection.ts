@@ -1,5 +1,6 @@
 
 import type { SegmentMilestone } from "../replay/qualifying";
+import { stintAt, type Compound, type StintIndex } from "../replay/stints";
 import { isCompletedLap, searchLatest, type CompletedLap } from "../replay/timeIndex";
 import { findFastestLap } from "../replay/trackMap";
 import type { Lap } from "../types/openf1";
@@ -65,4 +66,26 @@ export function pickSegmentLaps(laps: Lap[], milestones: SegmentMilestone[], ses
         }
         return milestone.segment === segmentNumber
     })
+}
+
+export function pickCompoundLaps<T extends Pick<Lap, 'driver_number' | 'lap_number'>>(laps: T[], index: StintIndex, compound: Compound): T[] {
+    return laps.filter(l => {
+        const stint = stintAt(index, l.driver_number, l.lap_number)
+        if (stint === null) {
+            return false
+        }
+        return stint.compound === compound
+    })
+}
+
+
+/** Lap time (s) by lap number for one driver — labels the lap list, so a long run reads at a glance. */
+export function lapTimesOf(laps: Lap[], driverNumber: number | undefined): Map<number, number> {
+    const times = new Map<number, number>()
+    for (const lap of laps) {
+        if (lap.driver_number === driverNumber && lap.lap_duration !== null) {
+            times.set(lap.lap_number, lap.lap_duration)
+        }
+    }
+    return times
 }

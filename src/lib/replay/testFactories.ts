@@ -1,4 +1,4 @@
-import type { Driver, Lap, Location, Position, RaceControl, Session, SessionResult } from "../types/openf1";
+import type { Driver, Lap, Location, Position, RaceControl, Session, SessionResult, Stint } from "../types/openf1";
 import type { CompletedLap } from "./timeIndex";
 
 export const START = Date.parse("2026-01-01T00:00:00+00:00");
@@ -103,5 +103,17 @@ export const makeSessionResult = (overrides: Partial<SessionResult> = {}): Sessi
     gap_to_leader: 0,
     meeting_key: 1,
     session_key: 1,
+    ...overrides
+})
+
+export const makeStint = (overrides: Partial<Stint> = {}): Stint => ({
+    compound: 'SOFT',
+    driver_number: 1,
+    lap_end: 20,
+    lap_start: 1,
+    meeting_key: 1,
+    session_key: 1,
+    stint_number: 1,
+    tyre_age_at_start: 1,
     ...overrides
 })

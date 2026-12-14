@@ -1,18 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Stint } from "../types/openf1";
-import { buildStintIndex, stintAt } from "./stints";
-
-const makeStint = (overrides: Partial<Stint> = {}): Stint => ({
-    compound: 'SOFT',
-    driver_number: 1,
-    lap_end: 20,
-    lap_start: 1,
-    meeting_key: 1,
-    session_key: 1,
-    stint_number: 1,
-    tyre_age_at_start: 1,
-    ...overrides
-})
+import { buildStintIndex, findCompounds, stintAt } from "./stints";
+import { makeStint } from "./testFactories";
 
 describe('stintAt', () => {
     it('finds stint at a certain lap number', () => {
@@ -28,5 +16,42 @@ describe('stintAt', () => {
         expect(stintAt(index, 1, 21)?.lap_start).toBe(21)
         expect(stintAt(index, 99, 5)).toBe(null)
         expect(stintAt(index, 1, 0)).toBe(null)
+    })
+})
+
+describe('findCompounds', () => {
+    it('lists the compounds in tyre order, not in API order (Monza 2025 FP2)', () => {
+        // The API returns MEDIUM and HARD stints first; SOFT only shows up mid-session.
+        const stints = [
+            makeStint({ driver_number: 4, compound: 'MEDIUM', lap_start: 1, lap_end: 5 }),
+            makeStint({ driver_number: 16, compound: 'HARD', lap_start: 1, lap_end: 5 }),
+            makeStint({ driver_number: 4, compound: 'SOFT', lap_start: 8, lap_end: 11 }),
+        ]
+        expect(findCompounds(stints)).toEqual(['SOFT', 'MEDIUM', 'HARD'])
+    })
+    it('lists each compound once however many stints use it', () => {
+        const stints = [
+            makeStint({ driver_number: 4, compound: 'SOFT' }),
+            makeStint({ driver_number: 16, compound: 'SOFT' }),
+            makeStint({ driver_number: 12, compound: 'SOFT' }),
+        ]
+        expect(findCompounds(stints)).toEqual(['SOFT'])
+    })
+    it('orders wet-weather compounds too (Interlagos 2024 race)', () => {
+        const stints = [
+            makeStint({ compound: 'WET' }),
+            makeStint({ compound: 'INTERMEDIATE' }),
+        ]
+        expect(findCompounds(stints)).toEqual(['INTERMEDIATE', 'WET'])
+    })
+    it('leaves out compounds it does not know (UNKNOWN on test days)', () => {
+        const stints = [
+            makeStint({ compound: 'UNKNOWN' }),
+            makeStint({ compound: 'HARD' }),
+        ]
+        expect(findCompounds(stints)).toEqual(['HARD'])
+    })
+    it('gives nothing for a session without stints', () => {
+        expect(findCompounds([])).toEqual([])
     })
 })

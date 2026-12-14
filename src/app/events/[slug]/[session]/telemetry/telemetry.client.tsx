@@ -11,10 +11,11 @@ import styles from './telemetry.module.css'
 import type { CarData, Driver } from "@/lib/types/openf1"
 import { formatLapTime } from "@/lib/format"
 import { lapFractionAt, toDistance, toLapFraction } from "@/lib/telemetry/distance"
-import { defaultModeChoice, fastestLapNumber, pickSegmentLaps, selectLaps, type ModeChoice } from "@/lib/telemetry/lapSelection"
+import { defaultModeChoice, fastestLapNumber, lapTimesOf, pickCompoundLaps, pickSegmentLaps, selectLaps, type ModeChoice } from "@/lib/telemetry/lapSelection"
 import type { SessionType } from "@/lib/types/session"
 import { buildQualiSegments, type SegmentMilestone } from "@/lib/replay/qualifying"
 import { withoutDeletedLaps } from "@/lib/replay/raceControl"
+import { buildStintIndex, findCompounds, type Compound } from "@/lib/replay/stints"
 
 type TelemetryEntry = {
     driver: Driver
@@ -32,6 +33,10 @@ type Axis = {
 
 type ModeType = 'time' | 'distance'
 
+// <option> accepts plain text only, so the label is built as one string.
+const lapOptionLabel = (lapNumber: number, seconds: number | undefined) =>
+    seconds === undefined ? `LAP ${lapNumber}` : `LAP ${lapNumber} · ${formatLapTime(seconds)}`
+
 type Props = {
     sessionKey: string,
     sessionStartMs: number,
@@ -44,6 +49,7 @@ export default function TelemetryClient({ sessionKey, sessionStartMs, sessionNam
     const [choice, setChoice] = useState<ModeChoice | null>(null)
     const [hoverT, setHoverT] = useState<number | null>(null)
     const [segment, setSegment] = useState<SegmentMilestone['segment'] | null>(null)
+    const [compound, setCompound] = useState<Compound | null>(null)
     const [axisMode, setAxisMode] = useState<ModeType>('distance')
     const drivers = useQuery({
         queryKey: ['drivers', sessionKey],
@@ -59,13 +65,21 @@ export default function TelemetryClient({ sessionKey, sessionStartMs, sessionNam
             enabled: sessionType === 'Qualifying'
         }
     )
+    const stints = useQuery({
+        queryKey: ['stints', sessionKey],
+        queryFn: () => openf1.stints(Number(sessionKey)),
+        enabled: sessionType === 'Practice'
+    })
     const milestones = buildQualiSegments(raceControl.data ?? [], sessionStartMs)
     const defaultSegment = milestones.at(-1)?.segment ?? 1
     const activeSegment = segment ?? defaultSegment
     const rcMessages = (raceControl.data ?? []).map(r => r.message)
     const lapsWithoutDeleted = withoutDeletedLaps(laps.data ?? [], rcMessages)
+    const practiceLaps = compound === null ? (laps.data ?? []) : pickCompoundLaps(laps.data ?? [], buildStintIndex(stints.data ?? []), compound)
     const selectableLaps = sessionType === 'Qualifying' 
     ? pickSegmentLaps(lapsWithoutDeleted, milestones, sessionStartMs, activeSegment)
+    : sessionType === 'Practice' 
+    ? practiceLaps
     : laps.data ?? []
     const numbersWithLaps = new Set(
         (selectableLaps).filter(l => l.lap_duration !== null).map(l => l.driver_number)
@@ -87,6 +101,7 @@ export default function TelemetryClient({ sessionKey, sessionStartMs, sessionNam
         lapNumbers.add(lap.lap_number)
     }
     const sortedLapNumbers = Array.from(lapNumbers).sort((a, b) => a - b)
+    const firstDriverLapTimes = lapTimesOf(selectableLaps, activeDrivers[0])
     const activeChoice = choice ?? defaultModeChoice(sessionType, selectableLaps, activeDrivers[0])
     const activeLapNumber = activeChoice.mode === 'lapNumber' ? activeChoice.number : null
     const lapByDriver = selectLaps(selectableLaps, activeChoice)
@@ -109,6 +124,12 @@ export default function TelemetryClient({ sessionKey, sessionStartMs, sessionNam
         setChoice(null)
         setHoverT(null)
     }
+    function handleCompoundChange(next: Compound | null): void {
+        setCompound(next)
+        setChoice(null)
+        setHoverT(null)
+    }
+    const compounds = findCompounds(stints.data ?? [])
     const entries: TelemetryEntry[] = []
     const seen = new Set<string>()
     for (const num of activeDrivers) {
@@ -181,8 +202,11 @@ export default function TelemetryClient({ sessionKey, sessionStartMs, sessionNam
         .flatMap(s => s.points)
         .reduce((acc, p) => Math.max(acc, p.value), 0)
     const yMaxSpeed = Math.ceil(maxSpeed / 50) * 50
-    
-    const state = sessionType === 'Qualifying' ? queryStateOf([drivers, laps, raceControl]) : queryStateOf([drivers, laps])
+    const state = sessionType === 'Qualifying' 
+    ? queryStateOf([drivers, laps, raceControl]) 
+    : sessionType === 'Practice' 
+    ? queryStateOf([drivers, laps, stints]) 
+    : queryStateOf([drivers, laps])
     if (state.isPending) {
         return <QueryStateCard variant="loading" text={state.loadingText} />
     }
@@ -198,7 +222,7 @@ export default function TelemetryClient({ sessionKey, sessionStartMs, sessionNam
                     {entries.map((e, i) => (
                         <span
                         key={e.driver.driver_number}
-                        > {i > 0 && " vs "}{activeChoice.mode === 'fastest' && `LAP ${e.lap.lap_number} - `}{e.driver.name_acronym} #{e.driver.driver_number} {formatLapTime(e.lap.lap_duration)}</span>
+                        > {i > 0 && " vs "}{activeChoice.mode === 'fastest' && `LAP ${e.lap.lap_number} - `}{e.driver.name_acronym} #{e.driver.driver_number} {formatLapTime(e.lap.lap_duration)} </span>
                     ))}
                 </h1>
             </div>
@@ -248,6 +272,26 @@ export default function TelemetryClient({ sessionKey, sessionStartMs, sessionNam
                         ))}
                     </div>
                 )}
+                {sessionType === 'Practice' && (
+                    <div className={styles.toggle} role="group" aria-label="Тип гуми">
+                        <button
+                                type="button"
+                                className={styles.toggleButton}
+                                onClick={() => handleCompoundChange(null)}
+                                aria-pressed={compound === null}
+                            >УСІ</button>
+                        {compounds.map(c => (
+                            <button
+                                key={c}
+                                type="button"
+                                className={styles.toggleButton}
+                                onClick={() => handleCompoundChange(c)}
+                                aria-pressed={compound === c}
+                                data-compound={c}
+                            >{c}</button>
+                        ))}
+                    </div>
+                )}
                     {activeChoice.mode === 'lapNumber' && <select value={activeLapNumber ?? ''} onChange={(e) => {
                             setChoice({mode: 'lapNumber', number: Number(e.target.value)})
                             }}
@@ -256,7 +300,7 @@ export default function TelemetryClient({ sessionKey, sessionStartMs, sessionNam
                         >
                         {sortedLapNumbers.map((l) => (
                             <option value={l} key={l}>
-                                LAP {l}
+                                {lapOptionLabel(l, firstDriverLapTimes.get(l))}
                             </option>
                         ))}
                 </select>}

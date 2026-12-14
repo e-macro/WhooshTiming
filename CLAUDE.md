@@ -50,7 +50,7 @@ was disproved by the owner's check. Apply this to your own claims too.
 - **CSS Modules** — NO Tailwind, ever. Global design tokens live in `src/app/globals.css`
 - **TanStack Query v5** — all client data fetching + caching, persisted to IndexedDB
 - **Zustand v5** — replay engine state (`src/store/replayStore.ts`)
-- **Vitest** — 249 tests; jsdom per-file via `@vitest-environment` docblock for hook tests
+- **Vitest** — 269 tests; jsdom per-file via `@vitest-environment` docblock for hook tests
 - **husky** pre-commit: `npm run lint` + `npx vitest run`
 - Package manager: npm
 
@@ -116,7 +116,9 @@ Core idea — **the UI never knows whether data is a replay or real live**:
   (flags/SC/VSC), track map (outline + sectors + live cars), theoretical standings, fastest-lap
   panel; practice / qualifying get their own table, segment clocks and best-sectors panel
 - `/events/[slug]/[session]/telemetry` — N-driver comparison: speed / throttle / brake, shared
-  hover crosshair, sector markers, hand-rolled SVG charts (`lib/telemetry/chart.ts`)
+  hover crosshair, sector markers, hand-rolled SVG charts (`lib/telemetry/chart.ts`). Lap choice
+  `LAP` / `FASTEST` (`lib/telemetry/lapSelection.ts`); qualifying adds a Q1–Q3 segment filter and
+  drops track-limit-deleted laps; practice adds a tyre-compound filter
 - `/standings` — full season standings, drivers + constructors
 - Metadata on every route (`generateMetadata`) + `not-found.tsx`, shared OG image
 

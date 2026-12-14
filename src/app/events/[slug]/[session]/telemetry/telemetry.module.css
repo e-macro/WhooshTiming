@@ -168,3 +168,28 @@
   flex-direction: column;
   gap: 16px;
 }
+
+/* Tyre compound toggle: a dot in the compound colour before the label. */
+.toggleButton[data-compound] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.toggleButton[data-compound]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tyre-c, var(--text-faint));
+  opacity: 0.45;
+  transition: opacity 0.15s;
+}
+.toggleButton[data-compound]:hover::before,
+.toggleButton[data-compound][aria-pressed="true"]::before {
+  opacity: 1;
+}
+.toggleButton[data-compound="SOFT"]         { --tyre-c: var(--tyre-soft); }
+.toggleButton[data-compound="MEDIUM"]       { --tyre-c: var(--tyre-medium); }
+.toggleButton[data-compound="HARD"]         { --tyre-c: var(--tyre-hard); }
+.toggleButton[data-compound="INTERMEDIATE"] { --tyre-c: var(--tyre-inter); }
+.toggleButton[data-compound="WET"]          { --tyre-c: var(--tyre-wet); }
