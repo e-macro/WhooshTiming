@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { openf1 } from "@/lib/api/openf1";
+import { emptyOnNotFound, openf1 } from "@/lib/api/openf1";
 import QueryStateCard, { queryStateOf } from "@/components/QueryState/QueryState";
 import { useReplayStore } from "@/store/replayStore";
 import { useEffect } from "react";
@@ -42,7 +42,8 @@ export default function RaceClient({ sessionKey, slug }: Props) {
   })
   const pits = useQuery({
     queryKey: ['pits', sessionKey],
-    queryFn: () => openf1.pits(Number(sessionKey)),
+    // Pits are optional: 2026 has none outside races and sprints (OpenF1 answers 404).
+    queryFn: () => emptyOnNotFound(openf1.pits(Number(sessionKey))),
   })
   const driversStandings = useQuery({
     queryKey: ['driversStandings', sessionKey],

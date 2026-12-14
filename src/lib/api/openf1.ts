@@ -95,3 +95,20 @@ export class ApiError extends Error {
     super(message)
   }
 }
+/**
+ * OpenF1 answers "no results" with a 404, never with `[]`. For data that is optional for a
+ * page (e.g. pits: 2026 has them only for races and sprints) that means "empty", not "broken".
+ * Only a 404 is swallowed — a 429, a 500 or a network failure still rejects, so the UI keeps
+ * telling "request failed" apart from "nothing there".
+ * Never wrap lookups whose 404 means "no such key" (`sessions`, `meeting`) — those must 404.
+ */
+export async function emptyOnNotFound<T>(request: Promise<T[]>): Promise<T[]> {
+  try {
+    return await request
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return []
+    }
+    throw err
+  }
+}
