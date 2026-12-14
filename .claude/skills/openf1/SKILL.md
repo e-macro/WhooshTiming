@@ -203,6 +203,22 @@ session 9884): **2 of 20** drivers — #18 STR 1:33.878 (official best 1:34.540)
 feature (telemetry, phase 5) picks a deleted lap for ~10% of a qualifying grid. Cross-check:
 `min(lap_duration)` per driver vs `min(session_result.duration[])`.
 
+**How to match a deletion to a lap** (surveyed 2026-12-07: 9 qualifying sessions of 2025, 63
+`DELETED` messages, 398 official segment results):
+
+- `race_control.driver_number` is **`null` on every one** of these messages — the driver is only
+  in the text, `CAR 18 (STR)`.
+- The text's `LAP N` is **always `lap_number + 1`** of the matching `/laps` record (26/26) —
+  race control counts laps differently. Never match by lap number.
+- The text's `HH:MM:SS` (local time) lands inside the deleted lap only 14/26 times — not usable.
+- **Match by driver + time**: `TIME 1:33.878` equals `lap_duration` exactly, uniquely in 26/26.
+  Compare as integer milliseconds, not floats.
+- `LAP DELETED` messages **without a time** need no handling: those laps never had a published
+  time, so they are never a best lap. Excluding only the `TIME … DELETED` laps turned
+  **3 mismatches into 0 of 398** against `session_result`.
+- Odd variants exist and still parse: `CAR 1 (VER) TIME 10:27.997 DELETED - … (NEXT LAP)`,
+  `CAR 22 (TSU) LAP DELETED - TRACK LIMITS AT TURN 15 (NEXT LAP PIT)` (no `LAP N` part at all).
+
 ## Session types: three values, five kinds of session
 
 `session_type` only ever takes `Practice` / `Qualifying` / `Race`. A sprint weekend maps

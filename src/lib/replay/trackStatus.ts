@@ -17,7 +17,7 @@ function toTransition(msg: RaceControl): TrackStatus | null {
             : null
     }
     return null
-}
+} 
 
 export function buildTrackStatus(messages: RaceControl[], startMs: number): TrackStatusMilestone[] {
     const points = messages.map(msg => ({
@@ -36,3 +36,4 @@ export function buildTrackStatus(messages: RaceControl[], startMs: number): Trac
     }
     return statuses
 }
+

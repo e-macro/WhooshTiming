@@ -14,6 +14,7 @@ import { lapFractionAt, toDistance, toLapFraction } from "@/lib/telemetry/distan
 import { defaultModeChoice, fastestLapNumber, pickSegmentLaps, selectLaps, type ModeChoice } from "@/lib/telemetry/lapSelection"
 import type { SessionType } from "@/lib/types/session"
 import { buildQualiSegments, type SegmentMilestone } from "@/lib/replay/qualifying"
+import { withoutDeletedLaps } from "@/lib/replay/raceControl"
 
 type TelemetryEntry = {
     driver: Driver
@@ -61,8 +62,10 @@ export default function TelemetryClient({ sessionKey, sessionStartMs, sessionNam
     const milestones = buildQualiSegments(raceControl.data ?? [], sessionStartMs)
     const defaultSegment = milestones.at(-1)?.segment ?? 1
     const activeSegment = segment ?? defaultSegment
+    const rcMessages = (raceControl.data ?? []).map(r => r.message)
+    const lapsWithoutDeleted = withoutDeletedLaps(laps.data ?? [], rcMessages)
     const selectableLaps = sessionType === 'Qualifying' 
-    ? pickSegmentLaps(laps.data ?? [], milestones, sessionStartMs, activeSegment)
+    ? pickSegmentLaps(lapsWithoutDeleted, milestones, sessionStartMs, activeSegment)
     : laps.data ?? []
     const numbersWithLaps = new Set(
         (selectableLaps).filter(l => l.lap_duration !== null).map(l => l.driver_number)
